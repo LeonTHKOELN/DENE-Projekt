@@ -4,7 +4,7 @@
 #
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-#   2. Erzeugung nach Quelle, letzte 48 h (GW), Last als Linie
+#   2. Erzeugung nach Quelle, letzte 36 h (GW), Last als Linie
 #   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #   4. Börsenpreis vs. Stromgestehungskosten, gestern bis morgen
 #
@@ -92,9 +92,9 @@ views:
       grid_options: *id001
       header:
         show: true
-        title: Erzeugung nach Quelle – letzte 48 Stunden (GW)
+        title: Erzeugung nach Quelle – letzte 36 Stunden (GW)
         show_states: false
-      graph_span: 48h
+      graph_span: 36h
       update_interval: 15min
       yaxis:
       - min: 0
@@ -135,7 +135,7 @@ views:
           const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
           const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
           if (!p) return [];
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Sonstige
@@ -147,7 +147,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Erdgas
@@ -159,7 +159,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Steinkohle
@@ -171,7 +171,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Braunkohle
@@ -183,7 +183,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Solar
@@ -195,7 +195,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Wind onshore
@@ -207,7 +207,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Wind offshore
@@ -219,7 +219,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Biomasse
@@ -231,7 +231,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Wasserkraft
@@ -243,7 +243,7 @@ views:
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 49 * 3600;
+          const from = Date.now() / 1000 - 37 * 3600;
           return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
     - type: markdown
       grid_options: *id001
