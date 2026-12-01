@@ -1,0 +1,31 @@
+# Energy-Charts: Öffentliche Nettostromerzeugung Deutschland
+#
+# Was passiert hier?
+#   Home Assistant ruft alle 15 Minuten die Energy-Charts API von Fraunhofer ISE ab
+#   und speichert die Antwort in einem Sensor.
+#
+# Abgefragt wird: /public_power  für Deutschland (country=de)
+#   start = Montag der aktuellen Woche, end = heute
+#
+# Antwort der API (vereinfacht):
+#   unix_seconds:      [Zeitstempel, Zeitstempel, ...]          (15-Minuten-Raster)
+#   production_types:  [{name: "Solar", data: [MW, MW, ...]}, ...]
+#
+# Beide Listen landen als Attribute im Sensor. Das Diagramm liest sie von dort.
+#
+# Datenquelle: energy-charts.info (Fraunhofer ISE), Lizenz CC BY 4.0
+# API-Doku:    https://api.energy-charts.info
+
+rest:
+  - resource_template: >-
+      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=now().weekday())).strftime('%Y-%m-%d') }}&end={{ now().strftime('%Y-%m-%d') }}
+    scan_interval: 900   # 15 Minuten – die API erlaubt nur ca. 2 Anfragen pro Minute
+    timeout: 30
+    sensor:
+      - name: Energy Charts Public Power
+        unique_id: energy_charts_public_power
+        # Zustand = Anzahl der Zeitpunkte (nur zur Kontrolle, dass Daten ankommen)
+        value_template: "{{ value_json.unix_seconds | count }}"
+        json_attributes:
+          - unix_seconds
+          - production_types

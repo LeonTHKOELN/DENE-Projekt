@@ -1,0 +1,109 @@
+# Dashboard "Strommix" (YAML-Modus)
+# Zeigt die öffentliche Nettostromerzeugung in Deutschland für die aktuelle Woche
+# als gestapeltes Flächendiagramm – wie auf energy-charts.info.
+#
+# Datenquelle: sensor.energy_charts_public_power
+#   (definiert in homeassistant/packages/energy_charts.yaml)
+# Voraussetzung: apexcharts-card aus HACS (Frontend)
+#
+# Jede Reihe sucht sich aus dem Attribut "production_types" die passende
+# Erzeugungsart heraus (x.name === '...') und zeichnet sie.
+
+title: Strommix
+views:
+  - title: Strommix
+    path: strommix
+    icon: mdi:transmission-tower
+    cards:
+    - type: custom:apexcharts-card
+      header:
+        show: true
+        title: Öffentliche Nettostromerzeugung DE – aktuelle Woche
+        show_states: false
+      graph_span: 7d
+      span:
+        start: isoWeek
+      now:
+        show: true
+        label: jetzt
+      stacked: true
+      update_interval: 15min
+      yaxis:
+        - min: 0
+          decimals: 0
+      apex_config:
+        chart: {height: 380}
+        legend: {position: bottom}
+        yaxis: {title: {text: Leistung (MW)}}
+      all_series_config:
+        type: area
+        opacity: 0.85
+        stroke_width: 0
+        unit: MW
+      series:
+        - entity: sensor.energy_charts_public_power
+          name: Laufwasser
+          color: '#3b3bd1'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Hydro Run-of-River');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Biomasse
+          color: '#4caf50'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Biomass');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Braunkohle
+          color: '#a89584'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil brown coal / lignite');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Steinkohle
+          color: '#555555'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil hard coal');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Öl
+          color: '#8c7a6b'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil oil');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Erdgas
+          color: '#f0a875'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil gas');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Pumpspeicher
+          color: '#4aa3df'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Hydro pumped storage');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Andere
+          color: '#a998c4'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Others');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Wind offshore
+          color: '#2d6a8f'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Wind offshore');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Wind onshore
+          color: '#b7cdb0'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Wind onshore');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+        - entity: sensor.energy_charts_public_power
+          name: Solar
+          color: '#f5c518'
+          data_generator: |
+            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Solar');
+            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];

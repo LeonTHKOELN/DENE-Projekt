@@ -1,0 +1,17 @@
+# Zugangsdaten nie committen
+secrets.yaml
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Rohdaten (Quelle + Abrufskript dokumentieren statt Daten einchecken)
+data/raw/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
