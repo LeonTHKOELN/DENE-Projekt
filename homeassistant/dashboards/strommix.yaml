@@ -128,3 +128,46 @@ views:
           data_generator: |
             const a = entity.attributes;
             return a.unix_seconds.map((t, i) => [t * 1000, a.price[i]]).filter(d => d[1] !== null).map(d => [d[0], d[1] / 10]);
+
+    # Anteil erneuerbarer Energien an der Last (%), aktuelle Woche
+    # 1. Versuch: fertige Reihe aus der API (Name enthält "share" und "load")
+    # 2. Fallback: selbst berechnet = Summe erneuerbare Erzeugung / Last * 100
+    - type: custom:apexcharts-card
+      header:
+        show: true
+        title: Anteil Erneuerbare an der Last (%) – aktuelle Woche
+      graph_span: 7d
+      span:
+        start: isoWeek
+      now:
+        show: true
+        label: jetzt
+      yaxis:
+        - min: 0
+          max: 100
+          decimals: 0
+      series:
+        - entity: sensor.energy_charts_public_power
+          name: EE-Anteil Last
+          type: area
+          unit: '%'
+          color: '#2e8b57'
+          float_precision: 1
+          data_generator: |
+            const a = entity.attributes;
+            if (!a || !a.production_types || !a.unix_seconds) return [];
+            const pts = a.production_types;
+            const find = (f) => pts.find(p => f(p.name.toLowerCase()));
+            const share = find(n => n.includes('share') && n.includes('load'));
+            if (share) {
+              return a.unix_seconds.map((t, i) => [t * 1000, share.data[i]]).filter(d => d[1] !== null);
+            }
+            const load = find(n => n === 'load');
+            const ee = pts.filter(p => /solar|wind|biomass|hydro run|hydro water|geothermal/i.test(p.name));
+            if (!load || ee.length === 0) return [];
+            return a.unix_seconds.map((t, i) => {
+              const l = load.data[i];
+              if (l === null || l <= 0) return [t * 1000, null];
+              const sum = ee.reduce((s, p) => s + (p.data[i] || 0), 0);
+              return [t * 1000, Math.min(100, sum / l * 100)];
+            }).filter(d => d[1] !== null);
