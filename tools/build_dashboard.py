@@ -182,18 +182,18 @@ donut_legend = L(f"""
 kosten = L(f"""
     {{% set d = {D} %}}
     {{% if d is mapping %}}
-    <small>Alle Erzeugungsarten der API. Beitrag = Leistung ÷ Summe der Leistungen mit LCOE-Wert × LCOE (Ansatz). Fehlende Werte in parameter/lcoe.csv ergänzen. Stand {{{{ d.stand }}}}</small>
+    <small>LCOE Min/Ansatz/Max und Beitrag in ct/kWh · Beitrag = Gewicht × LCOE (Ansatz) · Stand {{{{ d.stand }}}}</small>
 
     {{% set mit = d.quellen | selectattr('lcoe', 'ne', none) | sort(attribute='beitrag', reverse=true) | list %}}
     {{% set ohne = d.quellen | selectattr('lcoe', 'eq', none) | sort(attribute='mw', reverse=true) | list %}}
-    | Quelle | Leistung | Anteil | LCOE Min | LCOE Ansatz | LCOE Max | Beitrag |
-    |:--|--:|--:|--:|--:|--:|--:|
+    | Quelle | Anteil | Min | Ansatz | Max | Beitrag |
+    |:--|--:|--:|--:|--:|--:|
     {{% for q in mit + ohne -%}}
-    | <font color="{{{{ q.farbe }}}}">■</font> {{{{ q.name }}}} | {{{{ '%.1f' | format(q.mw / 1000) {F} }}}} GW | {{{{ '%.1f' | format(q.anteil) {F} }}}} % | {{{{ (q.lcoe_min | string {F}) if q.lcoe_min is not none else '–' }}}} | {{{{ ('**' ~ (q.lcoe | string {F}) ~ '**') if q.lcoe is not none else '*fehlt*' }}}} | {{{{ (q.lcoe_max | string {F}) if q.lcoe_max is not none else '–' }}}} | {{{{ ('%.2f' | format(q.beitrag) {F}) if q.beitrag is not none else '–' }}}} |
+    | <font color="{{{{ q.farbe }}}}">■</font> {{{{ q.name }}}} | {{{{ '%.1f' | format(q.anteil) {F} }}}} % | {{{{ (q.lcoe_min | string {F}) if q.lcoe_min is not none else '–' }}}} | {{{{ ('**' ~ (q.lcoe | string {F}) ~ '**') if q.lcoe is not none else '*fehlt*' }}}} | {{{{ (q.lcoe_max | string {F}) if q.lcoe_max is not none else '–' }}}} | {{{{ ('%.2f' | format(q.beitrag) {F}) if q.beitrag is not none else '–' }}}} |
     {{% endfor -%}}
-    | **LCOE Strommix** | {{{{ '%.1f' | format(d.gesamt_gw) {F} }}}} GW | 100 % | {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}** | {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}**<br><small>Min {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} · Max {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}}</small> |
+    | **LCOE Strommix** | 100 % | {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}** | {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}**<br><small>Min {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} · Max {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}}</small> |
 
-    <small>Alle Kosten in ct/kWh. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{{{ '%.1f' | format(d.ohne_lcoe_anteil) {F} }}}} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
+    <small>Fehlende Werte in parameter/lcoe.csv ergänzen. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{{{ '%.1f' | format(d.ohne_lcoe_anteil) {F} }}}} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
     {{% else %}}Daten werden geladen …{{% endif %}}
 """)
 
@@ -234,8 +234,8 @@ dash = {"title": "Strommix", "views": [{
              "all_series_config": {"unit": "GW", "float_precision": 1},
              "series": donut_series},
             {"type": "markdown", "grid_options": full, "content": donut_legend}]},
-        {"type": "grid", "column_span": 2, "cards": [
-            {"type": "markdown", "grid_options": full, "title": "Was kostet der aktuelle Mix? – Stromgestehungskosten je Erzeugungsart", "content": kosten}]},
+        {"type": "grid", "column_span": 1, "cards": [
+            {"type": "markdown", "grid_options": full, "title": "Was kostet der aktuelle Mix?", "content": kosten}]},
         {"type": "grid", "column_span": 2, "cards": [
             {"type": "custom:apexcharts-card", "grid_options": full,
              "header": {"show": True, "title": "Börsenpreis vs. Stromgestehungskosten – gestern bis morgen (ct/kWh)", "show_states": False},

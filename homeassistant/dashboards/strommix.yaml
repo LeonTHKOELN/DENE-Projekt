@@ -522,26 +522,26 @@ views:
         {% endfor %}
         {% else %}Daten werden geladen …{% endif %}
   - type: grid
-    column_span: 2
+    column_span: 1
     cards:
     - type: markdown
       grid_options: *id001
-      title: Was kostet der aktuelle Mix? – Stromgestehungskosten je Erzeugungsart
+      title: Was kostet der aktuelle Mix?
       content: |
         {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
         {% if d is mapping %}
-        <small>Alle Erzeugungsarten der API. Beitrag = Leistung ÷ Summe der Leistungen mit LCOE-Wert × LCOE (Ansatz). Fehlende Werte in parameter/lcoe.csv ergänzen. Stand {{ d.stand }}</small>
+        <small>LCOE Min/Ansatz/Max und Beitrag in ct/kWh · Beitrag = Gewicht × LCOE (Ansatz) · Stand {{ d.stand }}</small>
 
         {% set mit = d.quellen | selectattr('lcoe', 'ne', none) | sort(attribute='beitrag', reverse=true) | list %}
         {% set ohne = d.quellen | selectattr('lcoe', 'eq', none) | sort(attribute='mw', reverse=true) | list %}
-        | Quelle | Leistung | Anteil | LCOE Min | LCOE Ansatz | LCOE Max | Beitrag |
-        |:--|--:|--:|--:|--:|--:|--:|
+        | Quelle | Anteil | Min | Ansatz | Max | Beitrag |
+        |:--|--:|--:|--:|--:|--:|
         {% for q in mit + ohne -%}
-        | <font color="{{ q.farbe }}">■</font> {{ q.name }} | {{ '%.1f' | format(q.mw / 1000) | replace('.', ',') }} GW | {{ '%.1f' | format(q.anteil) | replace('.', ',') }} % | {{ (q.lcoe_min | string | replace('.', ',')) if q.lcoe_min is not none else '–' }} | {{ ('**' ~ (q.lcoe | string | replace('.', ',')) ~ '**') if q.lcoe is not none else '*fehlt*' }} | {{ (q.lcoe_max | string | replace('.', ',')) if q.lcoe_max is not none else '–' }} | {{ ('%.2f' | format(q.beitrag) | replace('.', ',')) if q.beitrag is not none else '–' }} |
+        | <font color="{{ q.farbe }}">■</font> {{ q.name }} | {{ '%.1f' | format(q.anteil) | replace('.', ',') }} % | {{ (q.lcoe_min | string | replace('.', ',')) if q.lcoe_min is not none else '–' }} | {{ ('**' ~ (q.lcoe | string | replace('.', ',')) ~ '**') if q.lcoe is not none else '*fehlt*' }} | {{ (q.lcoe_max | string | replace('.', ',')) if q.lcoe_max is not none else '–' }} | {{ ('%.2f' | format(q.beitrag) | replace('.', ',')) if q.beitrag is not none else '–' }} |
         {% endfor -%}
-        | **LCOE Strommix** | {{ '%.1f' | format(d.gesamt_gw) | replace('.', ',') }} GW | 100 % | {{ '%.2f' | format(d.lcoe_mix_min or 0) | replace('.', ',') }} | **{{ '%.2f' | format(d.lcoe_mix or 0) | replace('.', ',') }}** | {{ '%.2f' | format(d.lcoe_mix_max or 0) | replace('.', ',') }} | **{{ '%.2f' | format(d.lcoe_mix or 0) | replace('.', ',') }}**<br><small>Min {{ '%.2f' | format(d.lcoe_mix_min or 0) | replace('.', ',') }} · Max {{ '%.2f' | format(d.lcoe_mix_max or 0) | replace('.', ',') }}</small> |
+        | **LCOE Strommix** | 100 % | {{ '%.2f' | format(d.lcoe_mix_min or 0) | replace('.', ',') }} | **{{ '%.2f' | format(d.lcoe_mix or 0) | replace('.', ',') }}** | {{ '%.2f' | format(d.lcoe_mix_max or 0) | replace('.', ',') }} | **{{ '%.2f' | format(d.lcoe_mix or 0) | replace('.', ',') }}**<br><small>Min {{ '%.2f' | format(d.lcoe_mix_min or 0) | replace('.', ',') }} · Max {{ '%.2f' | format(d.lcoe_mix_max or 0) | replace('.', ',') }}</small> |
 
-        <small>Alle Kosten in ct/kWh. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{ '%.1f' | format(d.ohne_lcoe_anteil) | replace('.', ',') }} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
+        <small>Fehlende Werte in parameter/lcoe.csv ergänzen. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{ '%.1f' | format(d.ohne_lcoe_anteil) | replace('.', ',') }} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
         {% else %}Daten werden geladen …{% endif %}
   - type: grid
     column_span: 2
