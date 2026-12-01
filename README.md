@@ -9,7 +9,7 @@ Dashboard „Strommix“ in Home Assistant, Daten live über die Energy-Charts A
 Alle 15 Erzeugungsarten der API werden einzeln dargestellt (keine Sammelkategorien), in allen Karten mit derselben Farbe.
 
 1. **KPI-Kacheln** – Stromgestehungskosten (LCOE) des aktuellen Mixes, Börsenpreis, Differenz, Anteil Erneuerbare (mit Prüfwert „Renewable share of generation“ von Energy-Charts)
-2. **Erzeugung nach Quelle** – letzte 5 Tage in 15-min-Auflösung, Reihenfolge und Farben wie energy-charts.info, Erneuerbare unten, Fossile oben, Last als Linie
+2. **Erzeugung nach Quelle** – letzte 5 Tage in 15-min-Auflösung, Reihenfolge und Farben wie energy-charts.info, Last als Linie
 3. **Strommix jetzt** (Kreisdiagramm, gruppierte Legende) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
 4. **Börsenpreis vs. Stromgestehungskosten** – Day-Ahead-Preis gegen mixgewichtete LCOE mit Min–Max-Band, gestern bis morgen
 
