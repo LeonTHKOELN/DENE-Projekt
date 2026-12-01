@@ -6,12 +6,12 @@ Masterprojekt „Optimierung von Stromkosten unter flexiblen Tarifen, dynamische
 
 Dashboard „Strommix“ in Home Assistant, Daten live über die Energy-Charts API:
 
-1. **KPI-Kacheln** – Stromgestehungskosten (LCOE) des aktuellen Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-2. **Erzeugung nach Quelle** – gestapelt, letzte 36 Stunden, Last als Linie (Plotly Graph Card)
-3. **Strommix jetzt** (Tabelle nach Erneuerbar/Fossil/Sonstige) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
-4. **Börsenpreis vs. Stromgestehungskosten** – Verlauf von Börsenpreis und LCOE Mix (Ansatz, Minimum, Maximum)
+Alle 15 Erzeugungsarten der API werden einzeln dargestellt (keine Sammelkategorien), in allen Karten mit derselben Farbe.
 
-Prinzip: Alle Berechnungen passieren in Template-Sensoren; die Karten zeigen nur deren Werte bzw. Verlauf. Die Verläufe füllen sich ab dem Zeitpunkt, an dem die Sensoren eingerichtet sind.
+1. **KPI-Kacheln** – Stromgestehungskosten (LCOE) des aktuellen Mixes, Börsenpreis, Differenz, Anteil Erneuerbare (mit Prüfwert „Renewable share of generation“ von Energy-Charts)
+2. **Erzeugung nach Quelle** – letzte 36 Stunden, Erneuerbare unten, Fossile oben, Last als Linie
+3. **Strommix jetzt** (Kreisdiagramm, gruppierte Legende) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
+4. **Börsenpreis vs. Stromgestehungskosten** – Day-Ahead-Preis gegen mixgewichtete LCOE mit Min–Max-Band, gestern bis morgen
 
 LCOE-Werte in [`parameter/lcoe.csv`](parameter/lcoe.csv), editierbar in Excel oder GitHub – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md).
 
@@ -41,8 +41,8 @@ Getestet mit Home Assistant OS 18.4 in VirtualBox auf einem Intel-Mac.
 **0. Home Assistant installieren (macOS, Intel)**
 Offizielle Anleitung: <https://www.home-assistant.io/installation/macos> – Image „VirtualBox (Intel chip)“. In den VM-Einstellungen: EFI aktivieren, Netzwerk auf **Netzwerkbrücke** (WLAN). Mit NAT ist Home Assistant vom Mac aus nicht erreichbar. Danach im Browser die IP aus dem VM-Fenster mit `:8123` öffnen (z. B. `http://192.168.178.x:8123`).
 
-**1. Plotly Graph Card installieren**
-Einstellungen → **Marketplace** → „Plotly Graph Card“ suchen → installieren. (Nur für das Erzeugungs-Diagramm; alle anderen Karten sind eingebaut.)
+**1. apexcharts-card installieren**
+Einstellungen → **Marketplace** → „apexcharts-card“ suchen → installieren.
 (HACS läuft ab Home Assistant 2026.11 nicht mehr, es wurde durch den eingebauten Marketplace ersetzt.)
 
 **2. Repository nach Home Assistant holen**
