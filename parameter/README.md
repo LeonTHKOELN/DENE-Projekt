@@ -20,7 +20,7 @@ Wird im Home-Assistant-Dashboard für den Vergleich **Börsenpreis vs. Stromgest
 | `lcoe_ansatz_ct_kwh` | **Wert, der gerechnet wird.** Startwert = Mittelwert aus Min und Max, frei anpassbar |
 | `quelle`, `anmerkung` | Herkunft und Annahmen – bei Änderungen bitte mitpflegen |
 
-Leere Ansatzwerte: Die Kategorie wird bei der Gewichtung **nicht berücksichtigt** (z. B. Laufwasser, Pumpspeicher, Öl, Müll, Andere).
+Alle 15 Erzeugungsarten der API stehen in der Datei und im Dashboard („Was kostet der aktuelle Mix?“). Leerer Ansatzwert → Anzeige *fehlt*, die Kategorie wird bei der Gewichtung **nicht berücksichtigt**. Zum Ergänzen `lcoe_min_ct_kwh`, `lcoe_ansatz_ct_kwh` und `lcoe_max_ct_kwh` ausfüllen und `quelle` angeben – sobald der Ansatzwert gesetzt ist, geht die Kategorie automatisch in LCOE Mix, Minimum und Maximum ein.
 
 ### Berechnung
 
