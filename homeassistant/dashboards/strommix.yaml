@@ -5,8 +5,8 @@
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
 #   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
-#   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
-#   4. Börsenpreis vs. Stromgestehungskosten – gleiche Zeitachse wie die Erzeugung (vor 4 Tagen bis morgen)
+#   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
+#   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #
 # Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
 # Voraussetzung: apexcharts-card (Marketplace)
@@ -345,6 +345,115 @@ views:
       content: |
         **Erneuerbar** <font color="#3949C6">■</font> Laufwasser  <font color="#5FAE5F">■</font> Biomasse  <font color="#5A5AAE">■</font> Geothermie  <font color="#C9D4F8">■</font> Speicherwasser  <font color="#A9BFA2">■</font> Wind offshore  <font color="#CFE2CA">■</font> Wind onshore  <font color="#F7D47E">■</font> Solar  ·  **Fossil** <font color="#A89888">■</font> Braunkohle  <font color="#555555">■</font> Steinkohle  <font color="#8E7C68">■</font> Öl  <font color="#E8D3A0">■</font> Kohlegas  <font color="#F0AB7E">■</font> Erdgas  ·  **Sonstige** <font color="#5DADE2">■</font> Pumpspeicher  <font color="#A99BCB">■</font> Andere  <font color="#6E5038">■</font> Müll  ·  **—** Last
   - type: grid
+    column_span: 2
+    cards:
+    - type: custom:apexcharts-card
+      grid_options: *id001
+      header:
+        show: true
+        title: Börsenpreis vs. Stromgestehungskosten – letzte 5 Tage + morgen (ct/kWh)
+        show_states: false
+      graph_span: 6d
+      span: *id002
+      now:
+        show: true
+        label: jetzt
+      update_interval: 15min
+      yaxis:
+      - min: 0
+        decimals: 0
+      apex_config:
+        chart:
+          height: 340
+          animations:
+            enabled: false
+        legend:
+          show: false
+        fill:
+          type: solid
+        tooltip:
+          shared: true
+      all_series_config:
+        extend_to: false
+        unit: ct/kWh
+        float_precision: 1
+      series:
+      - entity: sensor.energy_charts_public_power
+        name: LCOE Max
+        type: area
+        color: '#D3EBDD'
+        opacity: 1
+        stroke_width: 0
+        data_generator: |
+          const clean = (pts) => pts.filter(([t, v]) => v !== null);
+          const par = hass.states['sensor.lcoe_parameter'];
+          if (!par || !par.attributes.lcoe_max) return [];
+          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
+          const L = par.attributes.lcoe_max, a = mergeWeek(entity.attributes);
+          return clean(a.unix_seconds.map((t, i) => {
+            let w = 0, s = 0;
+            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
+            return [t * 1000, s > 0 ? w / s : null];
+          }));
+      - entity: sensor.energy_charts_public_power
+        name: LCOE Min
+        type: area
+        color: '#FFFFFF'
+        opacity: 1
+        stroke_width: 0
+        data_generator: |
+          const clean = (pts) => pts.filter(([t, v]) => v !== null);
+          const par = hass.states['sensor.lcoe_parameter'];
+          if (!par || !par.attributes.lcoe_min) return [];
+          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
+          const L = par.attributes.lcoe_min, a = mergeWeek(entity.attributes);
+          return clean(a.unix_seconds.map((t, i) => {
+            let w = 0, s = 0;
+            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
+            return [t * 1000, s > 0 ? w / s : null];
+          }));
+      - entity: sensor.energy_charts_public_power
+        name: LCOE Mix (Ansatz)
+        type: line
+        color: '#2E8B57'
+        stroke_width: 3
+        data_generator: |
+          const clean = (pts) => pts.filter(([t, v]) => v !== null);
+          const par = hass.states['sensor.lcoe_parameter'];
+          if (!par || !par.attributes.lcoe) return [];
+          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
+          const L = par.attributes.lcoe, a = mergeWeek(entity.attributes);
+          return clean(a.unix_seconds.map((t, i) => {
+            let w = 0, s = 0;
+            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
+            return [t * 1000, s > 0 ? w / s : null];
+          }));
+      - entity: sensor.energy_charts_day_ahead
+        name: Börsenpreis
+        type: line
+        color: '#6A4C93'
+        stroke_width: 2
+        data_generator: |
+          const a = entity.attributes, now = Date.now() / 1000;
+          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] <= now + 900).map(d => [d[0] * 1000, d[1] / 10]);
+      - entity: sensor.energy_charts_day_ahead
+        name: Börsenpreis morgen
+        type: line
+        color: '#6A4C93'
+        stroke_width: 2
+        stroke_dash: 5
+        data_generator: |
+          const a = entity.attributes, now = Date.now() / 1000;
+          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] >= now - 900).map(d => [d[0] * 1000, d[1] / 10]);
+    - type: markdown
+      grid_options: *id001
+      content: |
+        <font color="#6A4C93">**—**</font> Day-Ahead-Börsenpreis  <font color="#6A4C93">**- -**</font> Preis morgen  <font color="#2E8B57">**—**</font> LCOE Mix (Ansatz)  <font color="#9CCFB0">■</font> LCOE Min–Max
+
+        Über dem grünen Band decken die Markterlöse die Vollkosten neuer Anlagen für diesen Mix, darunter nicht. Der Börsenpreis folgt den Grenzkosten (Merit-Order), die LCOE sind Vollkosten von Neuanlagen – kein direkter Kostenvergleich.
+
+        <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in parameter/lcoe.csv</small>
+  - type: grid
     column_span: 1
     cards:
     - type: custom:apexcharts-card
@@ -565,112 +674,3 @@ views:
 
         <small>Fehlende Werte in parameter/lcoe.csv ergänzen. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{ '%.1f' | format(d.ohne_lcoe_anteil) | replace('.', ',') }} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
         {% else %}Daten werden geladen …{% endif %}
-  - type: grid
-    column_span: 2
-    cards:
-    - type: custom:apexcharts-card
-      grid_options: *id001
-      header:
-        show: true
-        title: Börsenpreis vs. Stromgestehungskosten – letzte 5 Tage + morgen (ct/kWh)
-        show_states: false
-      graph_span: 6d
-      span: *id002
-      now:
-        show: true
-        label: jetzt
-      update_interval: 15min
-      yaxis:
-      - min: 0
-        decimals: 0
-      apex_config:
-        chart:
-          height: 340
-          animations:
-            enabled: false
-        legend:
-          show: false
-        fill:
-          type: solid
-        tooltip:
-          shared: true
-      all_series_config:
-        extend_to: false
-        unit: ct/kWh
-        float_precision: 1
-      series:
-      - entity: sensor.energy_charts_public_power
-        name: LCOE Max
-        type: area
-        color: '#D3EBDD'
-        opacity: 1
-        stroke_width: 0
-        data_generator: |
-          const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe_max) return [];
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const L = par.attributes.lcoe_max, a = mergeWeek(entity.attributes);
-          return clean(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_public_power
-        name: LCOE Min
-        type: area
-        color: '#FFFFFF'
-        opacity: 1
-        stroke_width: 0
-        data_generator: |
-          const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe_min) return [];
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const L = par.attributes.lcoe_min, a = mergeWeek(entity.attributes);
-          return clean(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_public_power
-        name: LCOE Mix (Ansatz)
-        type: line
-        color: '#2E8B57'
-        stroke_width: 3
-        data_generator: |
-          const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe) return [];
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const L = par.attributes.lcoe, a = mergeWeek(entity.attributes);
-          return clean(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_day_ahead
-        name: Börsenpreis
-        type: line
-        color: '#6A4C93'
-        stroke_width: 2
-        data_generator: |
-          const a = entity.attributes, now = Date.now() / 1000;
-          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] <= now + 900).map(d => [d[0] * 1000, d[1] / 10]);
-      - entity: sensor.energy_charts_day_ahead
-        name: Börsenpreis morgen
-        type: line
-        color: '#6A4C93'
-        stroke_width: 2
-        stroke_dash: 5
-        data_generator: |
-          const a = entity.attributes, now = Date.now() / 1000;
-          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] >= now - 900).map(d => [d[0] * 1000, d[1] / 10]);
-    - type: markdown
-      grid_options: *id001
-      content: |
-        <font color="#6A4C93">**—**</font> Day-Ahead-Börsenpreis  <font color="#6A4C93">**- -**</font> Preis morgen  <font color="#2E8B57">**—**</font> LCOE Mix (Ansatz)  <font color="#9CCFB0">■</font> LCOE Min–Max
-
-        Über dem grünen Band decken die Markterlöse die Vollkosten neuer Anlagen für diesen Mix, darunter nicht. Der Börsenpreis folgt den Grenzkosten (Merit-Order), die LCOE sind Vollkosten von Neuanlagen – kein direkter Kostenvergleich.
-
-        <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in parameter/lcoe.csv</small>

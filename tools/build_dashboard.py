@@ -240,19 +240,6 @@ dash = {"title": "Strommix", "views": [{
              "all_series_config": {"type": "area", "opacity": 1, "stroke_width": 0, "extend_to": False, "float_precision": 1},
              "series": gen_series},
             {"type": "markdown", "grid_options": full, "content": Lit(gen_legend)}]},
-        {"type": "grid", "column_span": 1, "cards": [
-            {"type": "custom:apexcharts-card", "grid_options": full, "chart_type": "donut",
-             "header": {"show": True, "title": "Strommix jetzt", "show_states": False},
-             "update_interval": "15min",
-             "apex_config": {"chart": {"height": 300, "animations": {"enabled": False}}, "legend": {"show": False}, "dataLabels": {"enabled": False},
-                             "plotOptions": {"pie": {"donut": {"size": "62%", "labels": {"show": True, "total": {
-                                 "show": True, "label": "GW Erzeugung",
-                                 "formatter": Lit("EVAL:function(w) { return w.globals.seriesTotals.reduce((a, b) => a + b, 0).toFixed(1).replace('.', ','); }\n")}}}}}},
-             "all_series_config": {"unit": "GW", "float_precision": 1},
-             "series": donut_series},
-            {"type": "markdown", "grid_options": full, "content": donut_legend}]},
-        {"type": "grid", "column_span": 1, "cards": [
-            {"type": "markdown", "grid_options": full, "title": "Was kostet der aktuelle Mix?", "content": kosten}]},
         {"type": "grid", "column_span": 2, "cards": [
             {"type": "custom:apexcharts-card", "grid_options": full,
              "header": {"show": True, "title": "Börsenpreis vs. Stromgestehungskosten – letzte 5 Tage + morgen (ct/kWh)", "show_states": False},
@@ -269,6 +256,19 @@ dash = {"title": "Strommix", "views": [{
                  {"entity": "sensor.energy_charts_day_ahead", "name": "Börsenpreis morgen", "type": "line", "color": "#6A4C93", "stroke_width": 2, "stroke_dash": 5, "data_generator": price_gen(True)},
              ]},
             {"type": "markdown", "grid_options": full, "content": price_legend}]},
+        {"type": "grid", "column_span": 1, "cards": [
+            {"type": "custom:apexcharts-card", "grid_options": full, "chart_type": "donut",
+             "header": {"show": True, "title": "Strommix jetzt", "show_states": False},
+             "update_interval": "15min",
+             "apex_config": {"chart": {"height": 300, "animations": {"enabled": False}}, "legend": {"show": False}, "dataLabels": {"enabled": False},
+                             "plotOptions": {"pie": {"donut": {"size": "62%", "labels": {"show": True, "total": {
+                                 "show": True, "label": "GW Erzeugung",
+                                 "formatter": Lit("EVAL:function(w) { return w.globals.seriesTotals.reduce((a, b) => a + b, 0).toFixed(1).replace('.', ','); }\n")}}}}}},
+             "all_series_config": {"unit": "GW", "float_precision": 1},
+             "series": donut_series},
+            {"type": "markdown", "grid_options": full, "content": donut_legend}]},
+        {"type": "grid", "column_span": 1, "cards": [
+            {"type": "markdown", "grid_options": full, "title": "Was kostet der aktuelle Mix?", "content": kosten}]},
     ]}]}
 
 HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.12.2026
@@ -278,8 +278,8 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
 #   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
-#   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
-#   4. Börsenpreis vs. Stromgestehungskosten – gleiche Zeitachse wie die Erzeugung (vor 4 Tagen bis morgen)
+#   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
+#   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #
 # Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
 # Voraussetzung: apexcharts-card (Marketplace)
