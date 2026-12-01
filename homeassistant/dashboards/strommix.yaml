@@ -1,9 +1,11 @@
 # Dashboard "Strommix" (YAML-Modus)
 #
 # Karten:
+#   0. KPI-Kacheln: LCOE Strommix jetzt, Börsenpreis jetzt, Differenz
 #   1. Öffentliche Nettostromerzeugung DE (MW), aktuelle Woche, Flächendiagramm
 #   2. Strommix jetzt: Kreisdiagramm (Donut) mit dem letzten verfügbaren 15-min-Wert je Erzeugungsart
 #      (Prozentanteile berechnet das Diagramm aus den MW-Werten)
+#   2b. Tabelle: aktueller Strommix mit LCOE und Beitrag je Erzeugungsart
 #   3. Börsenpreis vs. mixgewichtete Stromgestehungskosten (LCOE aus parameter/lcoe.csv)
 #   4. Day-Ahead-Spotpreis DE-LU, heute + morgen (ct/kWh)
 #
@@ -22,6 +24,24 @@ views:
     path: strommix
     icon: mdi:transmission-tower
     cards:
+    # KPI-Kacheln (Sensoren aus packages/lcoe.yaml)
+    - type: grid
+      columns: 3
+      square: false
+      cards:
+        - type: tile
+          entity: sensor.lcoe_mix_aktuell
+          name: LCOE Strommix jetzt
+          vertical: true
+        - type: tile
+          entity: sensor.boersenpreis_aktuell
+          name: Börsenpreis jetzt
+          vertical: true
+        - type: tile
+          entity: sensor.boersenpreis_minus_lcoe_mix
+          name: Börsenpreis − LCOE
+          vertical: true
+
     - type: custom:apexcharts-card
       header:
         show: true
@@ -251,6 +271,38 @@ views:
               if (p.data[i] !== null) return [[a.unix_seconds[i] * 1000, Math.max(0, p.data[i])]];
             }
             return [];
+
+    # Tabelle: aktueller Strommix mit LCOE je Erzeugungsart und Beitrag zum LCOE Mix
+    - type: markdown
+      title: Aktueller Strommix mit Stromgestehungskosten
+      content: |
+        {% set a = state_attr('sensor.energy_charts_public_power', 'production_types') %}
+        {% set ts = state_attr('sensor.energy_charts_public_power', 'unix_seconds') %}
+        {% set L = state_attr('sensor.lcoe_parameter', 'lcoe') %}
+        {% set Lmin = state_attr('sensor.lcoe_parameter', 'lcoe_min') %}
+        {% set Lmax = state_attr('sensor.lcoe_parameter', 'lcoe_max') %}
+        {% set N = state_attr('sensor.lcoe_parameter', 'namen') or {} %}
+        {% if a is none or L is none %}Daten werden geladen …{% else %}
+        {% set gen = a | rejectattr('name', 'search', '(?i)load|share|consumption|cross border') | list %}
+        {% set ns = namespace(i=-1, tot=0, s=0, w=0, rows=[]) %}
+        {% for p in gen %}{% for v in p.data %}{% if v is not none and loop.index0 > ns.i %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}{% endfor %}
+        {% for p in gen %}{% set v = p.data[ns.i] %}{% if v is not none and v > 0 %}
+        {% set ns.tot = ns.tot + v %}
+        {% if p.name in L %}{% set ns.s = ns.s + v %}{% set ns.w = ns.w + v * L[p.name] %}{% endif %}
+        {% set ns.rows = ns.rows + [dict(n=p.name, mw=v)] %}{% endif %}{% endfor %}
+        **Stand:** {{ ts[ns.i] | timestamp_custom('%d.%m.%Y %H:%M') }} Uhr
+
+        | Erzeugungsart | Leistung | Anteil | LCOE (Spanne) | Beitrag |
+        |:--|--:|--:|--:|--:|
+        {% for r in ns.rows | sort(attribute='mw', reverse=true) -%}
+        | {{ N.get(r.n, r.n) }} | {{ r.mw | round(0) | int }} MW | {{ (r.mw / ns.tot * 100) | round(1) }} % | {% if r.n in L %}**{{ L[r.n] }}** ({{ Lmin.get(r.n, '–') }}–{{ Lmax.get(r.n, '–') }}){% else %}–{% endif %} | {% if r.n in L and ns.s > 0 %}{{ (r.mw / ns.s * L[r.n]) | round(2) }}{% else %}–{% endif %} |
+        {% endfor -%}
+        | **LCOE Strommix** | | | | **{{ (ns.w / ns.s) | round(2) if ns.s > 0 else '–' }} ct/kWh** |
+
+        <small>LCOE und Beitrag in ct/kWh. Beitrag = Leistung ÷ Summe der Leistungen mit LCOE-Wert × LCOE; die Summe der Beiträge ergibt den LCOE Strommix.
+        Erzeugungsarten ohne Wert (–) gehen nicht ein ({{ ((1 - ns.s / ns.tot) * 100) | round(1) if ns.tot > 0 else 0 }} % der Erzeugung).
+        Werte: parameter/lcoe.csv (Fraunhofer ISE 2024, Neuanlagen).</small>
+        {% endif %}
 
     # Börsenpreis vs. mixgewichtete Stromgestehungskosten (LCOE)
     # LCOE-Werte: parameter/lcoe.csv (Excel/GitHub), Sensor: packages/lcoe.yaml

@@ -13,6 +13,7 @@ Ausgabe (JSON):
     {"n": <Anzahl Kategorien mit Ansatzwert>,
      "lcoe": {"Solar": 9.25, ...},        # Ansatzwert in ct/kWh
      "lcoe_min": {...}, "lcoe_max": {...},
+     "namen": {"Solar": "Photovoltaik (alle Anlagengrößen)", ...},  # deutsche Bezeichnung
      "fehler": [...]}                      # Zeilen, die nicht gelesen werden konnten
 """
 from __future__ import annotations
@@ -39,12 +40,13 @@ def read_lcoe(path: Path) -> dict:
     """Liest die CSV und liefert Ansatz-, Min- und Max-Werte je Energy-Charts-Kategorie."""
     raw = path.read_text(encoding="utf-8-sig")
     delimiter = ";" if raw.splitlines()[0].count(";") >= raw.splitlines()[0].count(",") else ","
-    result: dict = {"n": 0, "lcoe": {}, "lcoe_min": {}, "lcoe_max": {}, "fehler": []}
+    result: dict = {"n": 0, "lcoe": {}, "lcoe_min": {}, "lcoe_max": {}, "namen": {}, "fehler": []}
 
     for line_no, row in enumerate(csv.DictReader(raw.splitlines(), delimiter=delimiter), start=2):
         name = (row.get("energy_charts_name") or "").strip()
         if not name:
             continue
+        result["namen"][name] = (row.get("kategorie") or name).strip()
         try:
             ansatz = _to_float(row.get("lcoe_ansatz_ct_kwh"))
             lo = _to_float(row.get("lcoe_min_ct_kwh"))
@@ -71,5 +73,5 @@ if __name__ == "__main__":
     try:
         print(json.dumps(read_lcoe(csv_path), ensure_ascii=False))
     except FileNotFoundError:
-        print(json.dumps({"n": 0, "lcoe": {}, "lcoe_min": {}, "lcoe_max": {},
+        print(json.dumps({"n": 0, "lcoe": {}, "lcoe_min": {}, "lcoe_max": {}, "namen": {},
                           "fehler": [f"Datei nicht gefunden: {csv_path}"]}))

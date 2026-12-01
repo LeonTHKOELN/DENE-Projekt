@@ -8,6 +8,7 @@
 #   lcoe      {Energy-Charts-Name: Ansatzwert ct/kWh}
 #   lcoe_min  {…: Minimum ct/kWh}
 #   lcoe_max  {…: Maximum ct/kWh}
+#   namen     {…: deutsche Bezeichnung aus Spalte 'kategorie'}
 #   fehler    Liste nicht lesbarer Zeilen (sollte leer sein)
 # Zustand = Anzahl Kategorien mit Ansatzwert
 
@@ -21,5 +22,61 @@ command_line:
         - lcoe
         - lcoe_min
         - lcoe_max
+        - namen
         - fehler
       scan_interval: 300
+
+# ---------------------------------------------------------------------------
+# Kennzahlen für die KPI-Kacheln
+#   sensor.lcoe_mix_aktuell      mixgewichtete LCOE der letzten verfügbaren Viertelstunde
+#   sensor.boersenpreis_aktuell  Day-Ahead-Preis der laufenden Viertelstunde
+#   sensor.boersenpreis_minus_lcoe_mix  Börsenpreis - LCOE Mix (negativ = Markt deckt Neubau-Vollkosten nicht)
+# Formel LCOE Mix: Summe(P_i * LCOE_i) / Summe(P_i) über alle Kategorien mit Wert in lcoe.csv
+# ---------------------------------------------------------------------------
+template:
+  - sensor:
+      - name: LCOE Mix aktuell
+        unique_id: lcoe_mix_aktuell
+        unit_of_measurement: ct/kWh
+        icon: mdi:factory
+        availability: >
+          {{ state_attr('sensor.energy_charts_public_power', 'production_types') is not none
+             and state_attr('sensor.lcoe_parameter', 'lcoe') is not none }}
+        state: >
+          {% set a = state_attr('sensor.energy_charts_public_power', 'production_types') %}
+          {% set L = state_attr('sensor.lcoe_parameter', 'lcoe') %}
+          {% set ns = namespace(i=-1, w=0, s=0) %}
+          {% for p in a if p.name in L %}{% for v in p.data %}{% if v is not none and loop.index0 > ns.i %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}{% endfor %}
+          {% for p in a if p.name in L %}{% set v = p.data[ns.i] %}{% if v is not none and v > 0 %}{% set ns.w = ns.w + v * L[p.name] %}{% set ns.s = ns.s + v %}{% endif %}{% endfor %}
+          {{ (ns.w / ns.s) | round(2) if ns.s > 0 else 0 }}
+        attributes:
+          stand: >
+            {% set a = state_attr('sensor.energy_charts_public_power', 'production_types') %}
+            {% set ts = state_attr('sensor.energy_charts_public_power', 'unix_seconds') %}
+            {% set L = state_attr('sensor.lcoe_parameter', 'lcoe') %}
+            {% set ns = namespace(i=-1) %}
+            {% for p in a if p.name in L %}{% for v in p.data %}{% if v is not none and loop.index0 > ns.i %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}{% endfor %}
+            {{ ts[ns.i] | timestamp_custom('%d.%m.%Y %H:%M') if ns.i >= 0 else 'keine Daten' }}
+
+      - name: Boersenpreis aktuell   # ohne Umlaut -> sensor.boersenpreis_aktuell
+        unique_id: boersenpreis_aktuell
+        unit_of_measurement: ct/kWh
+        icon: mdi:chart-line
+        availability: >
+          {{ state_attr('sensor.energy_charts_day_ahead', 'price') is not none }}
+        state: >
+          {% set ts = state_attr('sensor.energy_charts_day_ahead', 'unix_seconds') %}
+          {% set pr = state_attr('sensor.energy_charts_day_ahead', 'price') %}
+          {% set n = now().timestamp() %}
+          {% set ns = namespace(v=none) %}
+          {% for t in ts %}{% if t <= n and pr[loop.index0] is not none %}{% set ns.v = pr[loop.index0] %}{% endif %}{% endfor %}
+          {{ (ns.v / 10) | round(2) if ns.v is not none else 0 }}
+
+      - name: Boersenpreis minus LCOE Mix   # -> sensor.boersenpreis_minus_lcoe_mix
+        unique_id: preis_minus_lcoe
+        unit_of_measurement: ct/kWh
+        icon: mdi:scale-unbalanced
+        availability: >
+          {{ has_value('sensor.lcoe_mix_aktuell') and has_value('sensor.boersenpreis_aktuell') }}
+        state: >
+          {{ (states('sensor.boersenpreis_aktuell') | float(0) - states('sensor.lcoe_mix_aktuell') | float(0)) | round(2) }}
