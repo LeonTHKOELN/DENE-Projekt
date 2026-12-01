@@ -11,7 +11,7 @@ rest:
   - resource_template: >-
       https://api.energy-charts.info/price?bzn=DE-LU&start={{ (now() - timedelta(days=1)).strftime('%Y-%m-%d') }}&end={{ (now() + timedelta(days=1)).strftime('%Y-%m-%d') }}
     scan_interval: 900   # 15 Minuten – Rate Limit für /price: ca. 2 Anfragen/min
-    timeout: 30
+    timeout: 60   # großzügig, falls API oder VM langsam antworten
     sensor:
       - name: Energy Charts Day Ahead
         unique_id: energy_charts_day_ahead
