@@ -19,25 +19,27 @@ layers = [("Wasserkraft", ["Hydro Run-of-River", "Hydro water reservoir"], "#435
 LAYERS = json.dumps([l[1] for l in layers])
 NAMED = json.dumps([k for l in layers[:-1] for k in l[1]])
 
+# Stundenmittel: aus 15-min-Werten werden Stundenwerte (4x weniger Punkte -> schnelleres Zeichnen)
+HOURLY = "const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };"
+
 def gen_layer(K):
     return L(f"""
-        // kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt)
+        // kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), Stundenmittel
+        {HOURLY}
         const a = entity.attributes, LAYERS = {LAYERS}, K = {K};
         const gen = a.production_types.filter(q => {FILTER});
-        let last = -1;
-        gen.forEach(q => q.data.forEach((v, i) => {{ if (v !== null && i > last) last = i; }}));
         const named = LAYERS.slice(0, K + 1).flat();
         const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-        return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
+        const from = Date.now() / 1000 - 49 * 3600;
+        return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
     """)
 
 LOAD = L(f"""
+    {HOURLY}
     const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
-    const gen = a.production_types.filter(q => {FILTER});
-    let last = -1;
-    gen.forEach(q => q.data.forEach((v, i) => {{ if (v !== null && i > last) last = i; }}));
     if (!p) return [];
-    return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, (p.data[i] ?? 0) / 1000]);
+    const from = Date.now() / 1000 - 49 * 3600;
+    return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
 """)
 
 TOOLTIP = L("""
@@ -66,14 +68,15 @@ def donut_gen(keys):
 
 def lcoe_gen(key):
     return L(f"""
+        {HOURLY}
         const par = hass.states['sensor.lcoe_parameter'];
         if (!par || !par.attributes.{key}) return [];
         const L = par.attributes.{key}, a = entity.attributes;
-        return a.unix_seconds.map((t, i) => {{
+        return hourly(a.unix_seconds.map((t, i) => {{
           let w = 0, s = 0;
           a.production_types.forEach(p => {{ const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) {{ w += v * c; s += v; }} }});
           return [t * 1000, s > 0 ? w / s : null];
-        }}).filter(d => d[1] !== null);
+        }}));
     """)
 
 def price_gen(future):
@@ -180,7 +183,7 @@ dash = {"title": "Strommix", "views": [{
              "header": {"show": True, "title": "Erzeugung nach Quelle – letzte 48 Stunden (GW)", "show_states": False},
              "graph_span": "48h", "update_interval": "15min",
              "yaxis": [{"min": 0, "decimals": 0}],
-             "apex_config": {"chart": {"height": 340}, "legend": {"show": False}, "fill": {"type": "solid"},
+             "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"},
                              "tooltip": {"shared": True, "y": {"formatter": TOOLTIP}}},
              "all_series_config": {"type": "area", "opacity": 1, "stroke_width": 0, "extend_to": False, "float_precision": 1},
              "series": gen_series},
@@ -189,7 +192,7 @@ dash = {"title": "Strommix", "views": [{
             {"type": "custom:apexcharts-card", "grid_options": full, "chart_type": "donut",
              "header": {"show": True, "title": "Strommix jetzt", "show_states": False},
              "update_interval": "15min",
-             "apex_config": {"chart": {"height": 300}, "legend": {"show": False}, "dataLabels": {"enabled": False},
+             "apex_config": {"chart": {"height": 300, "animations": {"enabled": False}}, "legend": {"show": False}, "dataLabels": {"enabled": False},
                              "plotOptions": {"pie": {"donut": {"size": "62%", "labels": {"show": True, "total": {
                                  "show": True, "label": "GW Erzeugung",
                                  "formatter": Lit("EVAL:function(w) { return w.globals.seriesTotals.reduce((a, b) => a + b, 0).toFixed(1).replace('.', ','); }\n")}}}}}},
@@ -204,7 +207,7 @@ dash = {"title": "Strommix", "views": [{
              "graph_span": "3d", "span": {"end": "day", "offset": "+1d"},
              "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
              "yaxis": [{"min": 0, "decimals": 0}],
-             "apex_config": {"chart": {"height": 320}, "legend": {"show": False}, "fill": {"type": "solid"}, "tooltip": {"shared": True}},
+             "apex_config": {"chart": {"height": 320, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"}, "tooltip": {"shared": True}},
              "all_series_config": {"extend_to": False, "unit": "ct/kWh", "float_precision": 1},
              "series": [
                  {"entity": pp, "name": "LCOE Max", "type": "area", "color": "#D3EBDD", "opacity": 1, "stroke_width": 0, "data_generator": lcoe_gen("lcoe_max")},
@@ -233,6 +236,7 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #   - Erzeugung: apexcharts-card stapelt Flächen mit data_generator nicht. Jede Reihe liefert daher die
 #     kumulierte Summe bis zu ihrer Schicht; gezeichnet wird von oben nach unten, der Tooltip rechnet
 #     den Einzelwert zurück (Wert minus Schicht darunter).
+#   - Performance: Erzeugung und LCOE als Stundenmittel, Animationen aus (schwache Hardware/VM).
 #   - LCOE-Band: Maximum als hellgrüne Fläche, Minimum als Fläche in Kartenfarbe darüber.
 #     Im dunklen Theme die Farbe von "LCOE Min" auf die Kartenfarbe des Themes ändern.
 
