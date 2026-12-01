@@ -1,8 +1,8 @@
 # Dashboard "Strommix" (YAML-Modus)
 #
 # Karten:
-#   1. Öffentliche Nettostromerzeugung DE (MW), letzte 7 Tage, gestapelt
-#   2. Anteil je Erzeugungsart an der Nettoerzeugung (%), letzte 7 Tage, gestapelt auf 100 %
+#   1. Öffentliche Nettostromerzeugung DE (MW, Stundenmittel), letzte 7 Tage, gestapelt
+#   2. Anteil je Erzeugungsart an der Nettoerzeugung (% je Stunde), letzte 7 Tage, gestapelt auf 100 %
 #   3. Day-Ahead-Spotpreis DE-LU, heute + morgen (ct/kWh)
 #
 # Datenquellen (homeassistant/packages/):
@@ -11,10 +11,11 @@
 # Voraussetzung: apexcharts-card (Marketplace)
 #
 # Hinweise zur Darstellung:
-#   - Alle Reihen werden auf gleiche Länge gebracht (Lücken = 0), sonst stapelt ApexCharts nicht.
-#   - extend_to: false verhindert, dass der letzte Wert bis zum Diagrammende verlängert wird.
+#   - Gestapelte Säulen statt Flächen: apexcharts-card stapelt Flächen mit data_generator nicht
+#     zuverlässig (bekannter Fehler), Säulen schon. Die 15-min-Werte werden zu Stundenmitteln verdichtet.
 #   - Anteil = Erzeugung der Kategorie / Summe aller Erzeugungsarten * 100. Nicht mitgezählt:
 #     Last, Residuallast, Anteils-Reihen, Pumpspeicher-Verbrauch, grenzüberschreitender Handel.
+#     Kleine Kategorien ohne eigene Säule (z. B. Kohlegas, Geothermie) zählen in der Summe mit.
 
 title: Strommix
 views:
@@ -44,11 +45,11 @@ views:
               chart: {height: 360}
               legend: {position: bottom}
               tooltip: {shared: true}
+              plotOptions: {bar: {columnWidth: '100%'}}
               yaxis: {title: {text: 'Leistung (MW)'}}
             all_series_config:
-              type: area
-              curve: smooth
-              opacity: 0.9
+              type: column
+              opacity: 1
               stroke_width: 0
               extend_to: false
               unit: 'MW'
@@ -62,9 +63,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Biomasse
                 color: '#4caf50'
@@ -73,9 +82,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Braunkohle
                 color: '#a89584'
@@ -84,9 +101,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Steinkohle
                 color: '#555555'
@@ -95,9 +120,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Öl
                 color: '#8c7a6b'
@@ -106,9 +139,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Erdgas
                 color: '#f0a875'
@@ -117,9 +158,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Pumpspeicher
                 color: '#4aa3df'
@@ -128,9 +177,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Andere
                 color: '#a998c4'
@@ -139,9 +196,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Wind offshore
                 color: '#2d6a8f'
@@ -150,9 +215,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Wind onshore
                 color: '#b7cdb0'
@@ -161,9 +234,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
               - entity: sensor.energy_charts_public_power
                 name: Solar
                 color: '#f5c518'
@@ -172,9 +253,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
+                  });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.v / e.n]);
           - type: custom:apexcharts-card
             header:
               show: true
@@ -193,11 +282,11 @@ views:
               chart: {height: 360}
               legend: {position: bottom}
               tooltip: {shared: true}
+              plotOptions: {bar: {columnWidth: '100%'}}
               yaxis: {title: {text: 'Anteil (%)'}}
             all_series_config:
-              type: area
-              curve: smooth
-              opacity: 0.9
+              type: column
+              opacity: 1
               stroke_width: 0
               extend_to: false
               unit: '%'
@@ -211,12 +300,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Biomasse
                 color: '#4caf50'
@@ -225,12 +319,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Braunkohle
                 color: '#a89584'
@@ -239,12 +338,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Steinkohle
                 color: '#555555'
@@ -253,12 +357,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Öl
                 color: '#8c7a6b'
@@ -267,12 +376,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Erdgas
                 color: '#f0a875'
@@ -281,12 +395,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Pumpspeicher
                 color: '#4aa3df'
@@ -295,12 +414,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Andere
                 color: '#a998c4'
@@ -309,12 +433,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Wind offshore
                 color: '#2d6a8f'
@@ -323,12 +452,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Wind onshore
                 color: '#b7cdb0'
@@ -337,12 +471,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
               - entity: sensor.energy_charts_public_power
                 name: Solar
                 color: '#f5c518'
@@ -351,12 +490,17 @@ views:
                   const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
                   const p = gen.find(q => q.name === N);
                   if (!p) return [];
-                  let last = -1;
-                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
-                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
-                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
-                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  const h = new Map();
+                  a.unix_seconds.forEach((t, i) => {
+                    let any = false, sum = 0;
+                    gen.forEach(q => { const v = q.data[i]; if (v !== null) { any = true; sum += Math.max(0, v); } });
+                    if (!any) return;
+                    const k = Math.floor(t / 3600) * 3600;
+                    const e = h.get(k) || { v: 0, s: 0, n: 0 };
+                    e.v += Math.max(0, p.data[i] ?? 0); e.s += sum; e.n += 1;
+                    h.set(k, e);
                   });
+                  return [...h.entries()].map(([k, e]) => [k * 1000, e.s > 0 ? e.v / e.s * 100 : 0]);
           - type: custom:apexcharts-card
             header:
               show: true
