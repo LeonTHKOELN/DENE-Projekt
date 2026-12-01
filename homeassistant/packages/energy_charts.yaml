@@ -5,7 +5,7 @@
 #   und speichert die Antwort in einem Sensor.
 #
 # Abgefragt wird: /public_power  für Deutschland (country=de)
-#   start = vor 7 Tagen, end = heute (rollierendes 7-Tage-Fenster)
+#   start = Montag der aktuellen Woche, end = heute
 #
 # Antwort der API (vereinfacht):
 #   unix_seconds:      [Zeitstempel, Zeitstempel, ...]          (15-Minuten-Raster)
@@ -18,7 +18,7 @@
 
 rest:
   - resource_template: >-
-      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=7)).strftime('%Y-%m-%d') }}&end={{ now().strftime('%Y-%m-%d') }}
+      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=now().weekday())).strftime('%Y-%m-%d') }}&end={{ now().strftime('%Y-%m-%d') }}
     scan_interval: 900   # 15 Minuten – die API erlaubt nur ca. 2 Anfragen pro Minute
     timeout: 30
     sensor:
