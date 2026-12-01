@@ -1,23 +1,12 @@
-# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.12.2026
-# ERZEUGT von tools/build_dashboard.py – Änderungen bitte dort vornehmen und neu erzeugen:
-#   python3 tools/build_dashboard.py
+# Dashboard "Strommix" (YAML-Modus) – einfache Variante
+# ERZEUGT von tools/build_dashboard.py – Änderungen dort vornehmen: python3 tools/build_dashboard.py
 #
-# Aufbau (Sections-Ansicht, 2 Spalten):
-#   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-#   2. Erzeugung nach Quelle, letzte 36 h (GW), Last als Linie
-#   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
-#   4. Börsenpreis vs. Stromgestehungskosten, gestern bis morgen
-#
-# Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
-# Voraussetzung: apexcharts-card (Marketplace)
-#
-# Technische Hinweise:
-#   - Erzeugung: apexcharts-card stapelt Flächen mit data_generator nicht. Jede Reihe liefert daher die
-#     kumulierte Summe bis zu ihrer Schicht; gezeichnet wird von oben nach unten, der Tooltip rechnet
-#     den Einzelwert zurück (Wert minus Schicht darunter).
-#   - Performance: Erzeugung und LCOE als Stundenmittel, Animationen aus (schwache Hardware/VM).
-#   - LCOE-Band: Maximum als hellgrüne Fläche, Minimum als Fläche in Kartenfarbe darüber.
-#     Im dunklen Theme die Farbe von "LCOE Min" auf die Kartenfarbe des Themes ändern.
+# Prinzip: Alle Berechnungen in Template-Sensoren (packages/strommix_kennzahlen.yaml).
+# Diagramme lesen nur den Verlauf dieser Sensoren, kein JavaScript in den Karten.
+#   - KPI-Kacheln, Strommix-Tabelle, Kostentabelle: Markdown (eingebaut)
+#   - Erzeugung nach Quelle: custom:plotly-graph (Marketplace: "Plotly Graph Card"), stapelt nativ
+#   - Börsenpreis vs. LCOE: history-graph (eingebaut)
+# Verläufe füllen sich ab dem Zeitpunkt, an dem die Sensoren existieren.
 
 title: Strommix
 views:
@@ -46,17 +35,18 @@ views:
           Stromgestehungskosten des Mixes
           {% if d is mapping and d.lcoe_mix is not none %}
           # {{ '%.1f' | format(d.lcoe_mix) | replace('.', ',') }} <small>ct/kWh</small>
-          <small>Spanne {{ '%.1f' | format(d.lcoe_mix_min or 0) | replace('.', ',') }}–{{ '%.1f' | format(d.lcoe_mix_max or 0) | replace('.', ',') }} · Fraunhofer ISE 2024, Neuanlagen</small>
+          <small>Spanne {{ '%.1f' | format(d.lcoe_mix_min) | replace('.', ',') }}–{{ '%.1f' | format(d.lcoe_mix_max) | replace('.', ',') }} · Fraunhofer ISE 2024</small>
           {% else %}
           # – <small>ct/kWh</small>
           <small>Daten werden geladen …</small>
           {% endif %}
       - type: markdown
         content: |
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
           Börsenpreis Day-Ahead
-          {% if has_value('sensor.boersenpreis_aktuell') and states('sensor.boersenpreis_aktuell') | float(0) != 0 %}
+          {% if states('sensor.boersenpreis_aktuell') | float(0) != 0 %}
           # {{ '%.1f' | format(states('sensor.boersenpreis_aktuell') | float(0)) | replace('.', ',') }} <small>ct/kWh</small>
-          <small>laufende Viertelstunde ab {{ (now().timestamp() // 900 * 900) | timestamp_custom('%H:%M') }} Uhr</small>
+          <small>laufende Viertelstunde</small>
           {% else %}
           # – <small>ct/kWh</small>
           <small>Daten werden geladen …</small>
@@ -66,10 +56,8 @@ views:
           {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
           Börsenpreis − LCOE
           {% if d is mapping and d.lcoe_mix is not none and states('sensor.boersenpreis_aktuell') | float(0) != 0 %}
-          {% set x = states('sensor.boersenpreis_aktuell') | float(0) - d.lcoe_mix %}
-          # {{ ('+' if x > 0 else '') ~ ('%.1f' | format(x) | replace('.', ',')) }} <small>ct/kWh</small>
-          {% if x >= 0 %}<font color="#0F7B5A">**Markt über Vollkosten**</font>{% else %}<font color="#B4452B">**Markt unter Vollkosten**</font>{% endif %}
-          <small>Vergleich mit Vollkosten eines Neubaus mit diesem Mix</small>
+          # {% set x = states('sensor.boersenpreis_aktuell') | float(0) - d.lcoe_mix %}{{ ('+' if x > 0 else '') ~ ('%.1f' | format(x) | replace('.', ',')) }} <small>ct/kWh</small>
+          <small>{% if x >= 0 %}Markt über Vollkosten eines Neubaus{% else %}Markt unter Vollkosten eines Neubaus{% endif %}</small>
           {% else %}
           # – <small>ct/kWh</small>
           <small>Daten werden geladen …</small>
@@ -79,8 +67,8 @@ views:
           {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
           Anteil Erneuerbare
           {% if d is mapping %}
-          # {{ '%.0f' | format(d.ee_anteil or 0) }} <small>%</small>
-          <small><font color="#5E9E5B">■</font> {{ '%.1f' | format(d.ee_anteil or 0) | replace('.', ',') }} % erneuerbar · <font color="#8B6B4E">■</font> {{ '%.1f' | format(d.fossil_anteil or 0) | replace('.', ',') }} % fossil · Stand {{ d.stand }}</small>
+          # {{ '%.0f' | format(d.ee_anteil) }} <small>%</small>
+          <small>fossil {{ '%.0f' | format(d.fossil_anteil) }} % · Stand {{ d.stand[-5:] }} Uhr</small>
           {% else %}
           # – <small>%</small>
           <small>Daten werden geladen …</small>
@@ -88,304 +76,116 @@ views:
   - type: grid
     column_span: 2
     cards:
-    - type: custom:apexcharts-card
+    - type: custom:plotly-graph
       grid_options: *id001
-      header:
-        show: true
-        title: Erzeugung nach Quelle – letzte 36 Stunden (GW)
-        show_states: false
-      graph_span: 36h
-      update_interval: 15min
-      yaxis:
-      - min: 0
-        decimals: 0
-      apex_config:
-        chart:
-          height: 340
-          animations:
-            enabled: false
+      title: Erzeugung nach Quelle (GW)
+      hours_to_show: 36
+      refresh_interval: 300
+      layout:
+        height: 360
         legend:
-          show: false
-        fill:
-          type: solid
-        tooltip:
-          shared: true
-          y:
-            formatter: |
-              EVAL:function(val, { seriesIndex, dataPointIndex, w }) {
-                const s = w.globals.series;
-                if (val === null || val === undefined) return '';
-                if (seriesIndex === 0) return val.toFixed(1).replace('.', ',') + ' GW';
-                const below = seriesIndex < s.length - 1 ? s[seriesIndex + 1][dataPointIndex] : 0;
-                return (val - below).toFixed(1).replace('.', ',') + ' GW';
-              }
-      all_series_config:
-        type: area
-        opacity: 1
-        stroke_width: 0
-        extend_to: false
-        float_precision: 1
-      series:
-      - entity: sensor.energy_charts_public_power
-        name: Last
-        type: line
-        color: '#1B1F24'
-        stroke_width: 2
-        data_generator: |
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
-          if (!p) return [];
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Sonstige
-        color: '#B9BCC2'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..8 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 8;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Erdgas
-        color: '#E39A5B'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..7 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 7;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Steinkohle
-        color: '#4B4F55'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..6 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 6;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Braunkohle
-        color: '#8B6B4E'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..5 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 5;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Solar
-        color: '#F2C14E'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..4 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 4;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Wind onshore
-        color: '#7DB3E0'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..3 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 3;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Wind offshore
-        color: '#1F5F99'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..2 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 2;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
-        name: Biomasse
-        color: '#5E9E5B'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..1 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 1;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-      - entity: sensor.energy_charts_public_power
+          orientation: h
+        yaxis:
+          rangemode: tozero
+          title:
+            text: GW
+      entities:
+      - entity: sensor.erzeugung_wasserkraft
         name: Wasserkraft
-        color: '#4357B8'
-        data_generator: |
-          // kumulierte Summe der Schichten 0..0 von unten (Flächen wirken gestapelt), Stundenmittel
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River", "Hydro water reservoir"], ["Biomass"], ["Wind offshore"], ["Wind onshore"], ["Solar", "Geothermal"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil gas"], ["*"]], K = 0;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          const named = LAYERS.slice(0, K + 1).flat();
-          const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
-          return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-    - type: markdown
-      grid_options: *id001
-      content: |
-        **Erneuerbar** <font color="#4357B8">■</font> Wasserkraft  <font color="#5E9E5B">■</font> Biomasse  <font color="#1F5F99">■</font> Wind offshore  <font color="#7DB3E0">■</font> Wind onshore  <font color="#F2C14E">■</font> Solar  ·  **Fossil** <font color="#8B6B4E">■</font> Braunkohle  <font color="#4B4F55">■</font> Steinkohle  <font color="#E39A5B">■</font> Erdgas  ·  <font color="#B9BCC2">■</font> Sonstige  ·  **—** Last
+        stackgroup: erzeugung
+        fillcolor: '#4357B8'
+        line:
+          color: '#4357B8'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_biomasse
+        name: Biomasse
+        stackgroup: erzeugung
+        fillcolor: '#5E9E5B'
+        line:
+          color: '#5E9E5B'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_wind_offshore
+        name: Wind offshore
+        stackgroup: erzeugung
+        fillcolor: '#1F5F99'
+        line:
+          color: '#1F5F99'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_wind_onshore
+        name: Wind onshore
+        stackgroup: erzeugung
+        fillcolor: '#7DB3E0'
+        line:
+          color: '#7DB3E0'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_solar
+        name: Solar
+        stackgroup: erzeugung
+        fillcolor: '#F2C14E'
+        line:
+          color: '#F2C14E'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_braunkohle
+        name: Braunkohle
+        stackgroup: erzeugung
+        fillcolor: '#8B6B4E'
+        line:
+          color: '#8B6B4E'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_steinkohle
+        name: Steinkohle
+        stackgroup: erzeugung
+        fillcolor: '#4B4F55'
+        line:
+          color: '#4B4F55'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_erdgas
+        name: Erdgas
+        stackgroup: erzeugung
+        fillcolor: '#E39A5B'
+        line:
+          color: '#E39A5B'
+          width: 0.5
+          shape: hv
+      - entity: sensor.erzeugung_sonstige
+        name: Sonstige
+        stackgroup: erzeugung
+        fillcolor: '#B9BCC2'
+        line:
+          color: '#B9BCC2'
+          width: 0.5
+          shape: hv
+      - entity: sensor.last_deutschland
+        name: Last
+        line:
+          color: '#1B1F24'
+          width: 2
+          shape: hv
   - type: grid
     column_span: 1
     cards:
-    - type: custom:apexcharts-card
-      grid_options: *id001
-      chart_type: donut
-      header:
-        show: true
-        title: Strommix jetzt
-        show_states: false
-      update_interval: 15min
-      apex_config:
-        chart:
-          height: 300
-          animations:
-            enabled: false
-        legend:
-          show: false
-        dataLabels:
-          enabled: false
-        plotOptions:
-          pie:
-            donut:
-              size: 62%
-              labels:
-                show: true
-                total:
-                  show: true
-                  label: GW Erzeugung
-                  formatter: |
-                    EVAL:function(w) { return w.globals.seriesTotals.reduce((a, b) => a + b, 0).toFixed(1).replace('.', ','); }
-      all_series_config:
-        unit: GW
-        float_precision: 1
-      series:
-      - entity: sensor.energy_charts_public_power
-        name: Wasserkraft
-        color: '#4357B8'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Hydro Run-of-River", "Hydro water reservoir"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Biomasse
-        color: '#5E9E5B'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Biomass"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Wind offshore
-        color: '#1F5F99'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Wind offshore"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Wind onshore
-        color: '#7DB3E0'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Wind onshore"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Solar
-        color: '#F2C14E'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Solar", "Geothermal"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Braunkohle
-        color: '#8B6B4E'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil brown coal / lignite"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Steinkohle
-        color: '#4B4F55'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil hard coal"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Erdgas
-        color: '#E39A5B'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil gas"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
-        name: Sonstige
-        color: '#B9BCC2'
-        data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => !["Hydro Run-of-River", "Hydro water reservoir", "Biomass", "Wind offshore", "Wind onshore", "Solar", "Geothermal", "Fossil brown coal / lignite", "Fossil hard coal", "Fossil gas"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
     - type: markdown
       grid_options: *id001
+      title: Strommix jetzt
       content: |
         {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
         {% if d is mapping %}
-        {% for g, anteil in [('Erneuerbar', d.ee_anteil), ('Fossil', d.fossil_anteil), ('Sonstige', d.sonstige_anteil)] %}
-        | **{{ g }}** | **{{ '%.1f' | format(anteil) | replace('.', ',') }} %** |
-        |:--|--:|
-        {% for q in d.quellen if q.gruppe == g and q.mw > 0 -%}
-        | <font color="{{ q.farbe }}">■</font> {{ q.name }} | {{ '%.1f' | format(q.anteil) | replace('.', ',') }} % |
-        {% endfor %}
+        <small>{{ '%.1f' | format(d.gesamt_gw) | replace('.', ',') }} GW öffentliche Nettoerzeugung · Stand {{ d.stand }}</small>
 
+        | Quelle | Leistung | Anteil |
+        |:--|--:|--:|
+        {% for g, anteil in [('Erneuerbar', d.ee_anteil), ('Fossil', d.fossil_anteil), ('Sonstige', d.sonstige_anteil)] -%}
+        | **{{ g }}** | | **{{ '%.1f' | format(anteil) | replace('.', ',') }} %** |
+        {% for q in d.quellen if q.gruppe == g and q.mw >= 100 -%}
+        | <font color="{{ q.farbe }}">■</font> {{ q.name }} | {{ '%.1f' | format(q.mw / 1000) | replace('.', ',') }} GW | {{ '%.1f' | format(q.anteil) | replace('.', ',') }} % |
+        {% endfor -%}
         {% endfor %}
         {% else %}Daten werden geladen …{% endif %}
   - type: grid
@@ -397,124 +197,37 @@ views:
       content: |
         {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
         {% if d is mapping %}
-        <small>Beitrag jeder Quelle zu den Stromgestehungskosten in ct/kWh = Gewicht × LCOE · Stand {{ d.stand }}</small>
+        <small>Beitrag = Anteil an der Erzeugung mit LCOE-Wert × LCOE der Quelle</small>
 
-        {% set qs = d.quellen | selectattr('beitrag', 'ne', none) | sort(attribute='beitrag', reverse=true) | list %}
-        {% set mx = (qs | map(attribute='beitrag') | max) if qs else 1 %}
-        | Quelle | Beitrag | ct/kWh |
-        |:--|:--|--:|
+        {% set qs = d.quellen | selectattr('beitrag', 'ne', none) | selectattr('mw', 'gt', 0) | sort(attribute='beitrag', reverse=true) | list %}
+        | Quelle | LCOE | Beitrag |
+        |:--|--:|--:|
         {% for q in qs -%}
-        | <font color="{{ q.farbe }}">■</font> **{{ q.name }}**<br><small>{{ '%.1f' | format(q.mw / 1000) | replace('.', ',') }} GW · {{ '%.1f' | format(q.anteil) | replace('.', ',') }} % · LCOE {{ q.lcoe | string | replace('.', ',') }} ({{ q.lcoe_min | string | replace('.', ',') }}–{{ q.lcoe_max | string | replace('.', ',') }})</small> | <font color="{{ q.farbe }}">{{ '█' * ((q.beitrag / (mx or 1) * 14) | round(0) | int) }}</font> | {{ '%.2f' | format(q.beitrag) | replace('.', ',') }} |
+        | <font color="{{ q.farbe }}">■</font> {{ q.name }} | {{ q.lcoe | string | replace('.', ',') }} | **{{ '%.2f' | format(q.beitrag) | replace('.', ',') }}** |
         {% endfor -%}
-        | **LCOE Strommix** | | **{{ '%.2f' | format(d.lcoe_mix or 0) | replace('.', ',') }}** |
+        | **LCOE Strommix** | | **{{ '%.2f' | format(d.lcoe_mix) | replace('.', ',') }}** |
 
-        <small>Ohne LCOE-Wert und nicht gewichtet: {{ d.quellen | selectattr('beitrag', 'eq', none) | selectattr('mw', 'gt', 0) | map(attribute='name') | join(', ') }} ({{ '%.1f' | format(d.ohne_lcoe_anteil) | replace('.', ',') }} % der Erzeugung). Werte änderbar in parameter/lcoe.csv.</small>
+        <small>Alle Werte in ct/kWh. Ohne LCOE-Wert ({{ '%.1f' | format(d.ohne_lcoe_anteil) | replace('.', ',') }} % der Erzeugung) nicht gewichtet. Werte änderbar in parameter/lcoe.csv.</small>
         {% else %}Daten werden geladen …{% endif %}
   - type: grid
     column_span: 2
     cards:
-    - type: custom:apexcharts-card
+    - type: history-graph
       grid_options: *id001
-      header:
-        show: true
-        title: Börsenpreis vs. Stromgestehungskosten – gestern bis morgen (ct/kWh)
-        show_states: false
-      graph_span: 3d
-      span:
-        end: day
-        offset: +1d
-      now:
-        show: true
-        label: jetzt
-      update_interval: 15min
-      yaxis:
-      - min: 0
-        decimals: 0
-      apex_config:
-        chart:
-          height: 320
-          animations:
-            enabled: false
-        legend:
-          show: false
-        fill:
-          type: solid
-        tooltip:
-          shared: true
-      all_series_config:
-        extend_to: false
-        unit: ct/kWh
-        float_precision: 1
-      series:
-      - entity: sensor.energy_charts_public_power
-        name: LCOE Max
-        type: area
-        color: '#D3EBDD'
-        opacity: 1
-        stroke_width: 0
-        data_generator: |
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe_max) return [];
-          const L = par.attributes.lcoe_max, a = entity.attributes;
-          return hourly(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_public_power
-        name: LCOE Min
-        type: area
-        color: '#FFFFFF'
-        opacity: 1
-        stroke_width: 0
-        data_generator: |
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe_min) return [];
-          const L = par.attributes.lcoe_min, a = entity.attributes;
-          return hourly(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_public_power
+      title: Börsenpreis vs. Stromgestehungskosten (ct/kWh)
+      hours_to_show: 48
+      entities:
+      - entity: sensor.boersenpreis_aktuell
+        name: Börsenpreis Day-Ahead
+      - entity: sensor.lcoe_mix_aktuell
         name: LCOE Mix (Ansatz)
-        type: line
-        color: '#2E8B57'
-        stroke_width: 3
-        data_generator: |
-          const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe) return [];
-          const L = par.attributes.lcoe, a = entity.attributes;
-          return hourly(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_day_ahead
-        name: Börsenpreis
-        type: line
-        color: '#6A4C93'
-        stroke_width: 2
-        data_generator: |
-          const a = entity.attributes, now = Date.now() / 1000;
-          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] <= now + 900).map(d => [d[0] * 1000, d[1] / 10]);
-      - entity: sensor.energy_charts_day_ahead
-        name: Börsenpreis morgen
-        type: line
-        color: '#6A4C93'
-        stroke_width: 2
-        stroke_dash: 5
-        data_generator: |
-          const a = entity.attributes, now = Date.now() / 1000;
-          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] >= now - 900).map(d => [d[0] * 1000, d[1] / 10]);
+      - entity: sensor.lcoe_mix_minimum
+        name: LCOE Minimum
+      - entity: sensor.lcoe_mix_maximum
+        name: LCOE Maximum
     - type: markdown
       grid_options: *id001
       content: |
-        <font color="#6A4C93">**—**</font> Day-Ahead-Börsenpreis  <font color="#6A4C93">**- -**</font> Preis morgen  <font color="#2E8B57">**—**</font> LCOE Mix (Ansatz)  <font color="#9CCFB0">■</font> LCOE Min–Max
+        **Lesehilfe:** Liegt der Börsenpreis über der LCOE-Spanne (Minimum–Maximum), decken die Markterlöse die Vollkosten neuer Anlagen für diesen Mix. Der Börsenpreis folgt den Grenzkosten (Merit-Order), die LCOE sind Vollkosten von Neuanlagen – kein direkter Kostenvergleich.
 
-        Über dem grünen Band decken die Markterlöse die Vollkosten neuer Anlagen für diesen Mix, darunter nicht. Der Börsenpreis folgt den Grenzkosten (Merit-Order), die LCOE sind Vollkosten von Neuanlagen – kein direkter Kostenvergleich.
-
-        <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in parameter/lcoe.csv</small>
+        <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Verläufe füllen sich ab Einrichtung der Sensoren.</small>

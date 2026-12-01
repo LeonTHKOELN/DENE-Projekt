@@ -9,6 +9,9 @@
 # sensor.boersenpreis_aktuell       Day-Ahead-Preis der laufenden Viertelstunde (ct/kWh)
 # sensor.boersenpreis_minus_lcoe_mix  Differenz (ct/kWh)
 # sensor.ee_anteil_aktuell          Anteil Erneuerbare an der öffentlichen Nettoerzeugung (%)
+# sensor.erzeugung_*                Erzeugung je Quelle (GW), sensor.last_deutschland (GW)
+# sensor.lcoe_mix_minimum/maximum   LCOE-Spanne des Mixes (ct/kWh)
+# -> diese einfachen Sensoren speichert HA im Verlauf; die Diagramme lesen nur den Verlauf.
 #
 # LCOE Mix = Summe(P_i * LCOE_i) / Summe(P_i) über alle Quellen mit Wert in lcoe.csv.
 # Gruppen: Erneuerbar = Solar, Wind, Biomasse, Laufwasser, Speicherwasser, Geothermie;
@@ -19,6 +22,7 @@ template:
       - name: LCOE Mix aktuell
         unique_id: lcoe_mix_aktuell
         unit_of_measurement: ct/kWh
+        state_class: measurement
         icon: mdi:factory
         availability: >
           {{ state_attr('sensor.energy_charts_public_power', 'production_types') is not none
@@ -47,6 +51,7 @@ template:
             {% set fo = ['Fossil brown coal / lignite', 'Fossil hard coal', 'Fossil gas', 'Fossil oil', 'Fossil coal-derived gas'] %}
             {% set gen = a | rejectattr('name', 'search', '(?i)load|share|consumption|cross border') | list %}
             {% set ns = namespace(i=-1, tot=0, s=0, w=0, wmin=0, wmax=0, ee=0, fo=0, rows=[]) %}
+            {% set load = a | selectattr('name', 'eq', 'Load') | list %}
             {% for p in gen %}{% for v in p.data %}{% if v is not none and loop.index0 > ns.i %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}{% endfor %}
             {% for p in gen %}{% set v = p.data[ns.i] %}{% if v is not none and v > 0 %}{% set ns.tot = ns.tot + v %}{% endif %}{% endfor %}
             {% for p in gen %}{% set v = p.data[ns.i] if p.data[ns.i] is not none else 0 %}
@@ -65,6 +70,7 @@ template:
               {% set ns2.rows = ns2.rows + [dict(r, beitrag=b)] %}{% endfor %}
             {{ {'stand': ts[ns.i] | timestamp_custom('%d.%m.%Y %H:%M') if ns.i >= 0 else '–',
                 'gesamt_gw': (ns.tot / 1000) | round(1),
+                'last_gw': ((load[0].data[ns.i] or 0) / 1000) | round(2) if load and ns.i >= 0 else none,
                 'ee_anteil': (ns.ee / ns.tot * 100) | round(1) if ns.tot > 0 else 0,
                 'fossil_anteil': (ns.fo / ns.tot * 100) | round(1) if ns.tot > 0 else 0,
                 'sonstige_anteil': ((ns.tot - ns.ee - ns.fo) / ns.tot * 100) | round(1) if ns.tot > 0 else 0,
@@ -77,6 +83,7 @@ template:
       - name: Boersenpreis aktuell   # ohne Umlaut -> sensor.boersenpreis_aktuell
         unique_id: boersenpreis_aktuell
         unit_of_measurement: ct/kWh
+        state_class: measurement
         icon: mdi:chart-line
         availability: >
           {{ state_attr('sensor.energy_charts_day_ahead', 'price') is not none }}
@@ -105,3 +112,107 @@ template:
           {{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}
         state: >
           {{ state_attr('sensor.lcoe_mix_aktuell', 'details').ee_anteil }}
+
+      # ---- Einfache Verlaufs-Sensoren (GW) für die Diagramme: HA speichert ihren Verlauf selbst ----
+      - name: Erzeugung Wasserkraft
+        unique_id: erzeugung_wasserkraft
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:hydro-power
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Hydro Run-of-River', 'Hydro water reservoir']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Biomasse
+        unique_id: erzeugung_biomasse
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:leaf
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Biomass']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Wind offshore
+        unique_id: erzeugung_wind_offshore
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:wind-turbine
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Wind offshore']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Wind onshore
+        unique_id: erzeugung_wind_onshore
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:wind-turbine
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Wind onshore']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Solar
+        unique_id: erzeugung_solar
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:solar-power
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Solar', 'Geothermal']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Braunkohle
+        unique_id: erzeugung_braunkohle
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:factory
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Fossil brown coal / lignite']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Steinkohle
+        unique_id: erzeugung_steinkohle
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:factory
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Fossil hard coal']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Erdgas
+        unique_id: erzeugung_erdgas
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:fire
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ ((d.quellen | selectattr('key', 'in', ['Fossil gas']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Erzeugung Sonstige
+        unique_id: erzeugung_sonstige
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:dots-horizontal
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping }}"
+        state: >
+          {% set d = state_attr('sensor.lcoe_mix_aktuell', 'details') %}
+          {{ (d.gesamt_gw - (d.quellen | selectattr('key', 'in', ['Hydro Run-of-River', 'Hydro water reservoir', 'Biomass', 'Wind offshore', 'Wind onshore', 'Solar', 'Geothermal', 'Fossil brown coal / lignite', 'Fossil hard coal', 'Fossil gas']) | map(attribute='mw') | sum) / 1000) | round(2) }}
+      - name: Last Deutschland
+        unique_id: last_deutschland
+        unit_of_measurement: GW
+        state_class: measurement
+        icon: mdi:transmission-tower
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping and state_attr('sensor.lcoe_mix_aktuell', 'details').last_gw is not none }}"
+        state: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details').last_gw }}"
+      - name: LCOE Mix Minimum
+        unique_id: lcoe_mix_minimum
+        unit_of_measurement: ct/kWh
+        state_class: measurement
+        icon: mdi:factory
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping and state_attr('sensor.lcoe_mix_aktuell', 'details').lcoe_mix_min is not none }}"
+        state: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details').lcoe_mix_min }}"
+      - name: LCOE Mix Maximum
+        unique_id: lcoe_mix_maximum
+        unit_of_measurement: ct/kWh
+        state_class: measurement
+        icon: mdi:factory
+        availability: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details') is mapping and state_attr('sensor.lcoe_mix_aktuell', 'details').lcoe_mix_max is not none }}"
+        state: "{{ state_attr('sensor.lcoe_mix_aktuell', 'details').lcoe_mix_max }}"
