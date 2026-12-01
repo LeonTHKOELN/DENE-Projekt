@@ -107,3 +107,24 @@ views:
           data_generator: |
             const a = entity.attributes, p = a.production_types.find(x => x.name === 'Solar');
             return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
+
+    # Day-Ahead-Spotpreis heute + morgen, umgerechnet EUR/MWh -> ct/kWh (÷ 10)
+    - type: custom:apexcharts-card
+      header:
+        show: true
+        title: Day-Ahead-Preis DE-LU heute und morgen (ct/kWh)
+      graph_span: 2d
+      span:
+        start: day
+      now:
+        show: true
+        label: jetzt
+      series:
+        - entity: sensor.energy_charts_day_ahead
+          name: Spotpreis
+          type: column
+          unit: ct/kWh
+          color: '#6a4c93'
+          data_generator: |
+            const a = entity.attributes;
+            return a.unix_seconds.map((t, i) => [t * 1000, a.price[i]]).filter(d => d[1] !== null).map(d => [d[0], d[1] / 10]);

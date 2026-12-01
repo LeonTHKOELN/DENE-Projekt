@@ -4,7 +4,10 @@ Masterprojekt „Optimierung von Stromkosten unter flexiblen Tarifen, dynamische
 
 ## Aktueller Stand
 
-Erster Schritt: **ein Diagramm in Home Assistant**, das die öffentliche Nettostromerzeugung in Deutschland für die aktuelle Woche zeigt – so wie auf [energy-charts.info](https://www.energy-charts.info/charts/power/chart.htm). Die Daten kommen live über die Energy-Charts API.
+Dashboard „Strommix“ in Home Assistant mit zwei Diagrammen, Daten live über die Energy-Charts API:
+
+1. **Öffentliche Nettostromerzeugung DE** – aktuelle Woche, gestapelt nach Erzeugungsart (wie auf [energy-charts.info](https://www.energy-charts.info/charts/power/chart.htm))
+2. **Day-Ahead-Spotpreis DE-LU** – heute und morgen in ct/kWh
 
 ```
 Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm im Dashboard
@@ -15,16 +18,23 @@ Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm
 
 | Datei | Inhalt |
 |---|---|
-| `homeassistant/packages/energy_charts.yaml` | REST-Sensor, der die Daten von der API holt |
-| `homeassistant/dashboards/strommix.yaml` | Dashboard mit dem Diagramm |
+| `homeassistant/packages/energy_charts.yaml` | REST-Sensor Stromerzeugung (`/public_power`) |
+| `homeassistant/packages/day_ahead.yaml` | REST-Sensor Day-Ahead-Preis (`/price`) |
+| `homeassistant/dashboards/strommix.yaml` | Dashboard mit beiden Diagrammen |
 
 ## Einrichtung in Home Assistant
 
+Getestet mit Home Assistant OS 18.4 in VirtualBox auf einem Intel-Mac.
+
+**0. Home Assistant installieren (macOS, Intel)**
+Offizielle Anleitung: <https://www.home-assistant.io/installation/macos> – Image „VirtualBox (Intel chip)“. In den VM-Einstellungen: EFI aktivieren, Netzwerk auf **Netzwerkbrücke** (WLAN). Mit NAT ist Home Assistant vom Mac aus nicht erreichbar. Danach im Browser die IP aus dem VM-Fenster mit `:8123` öffnen (z. B. `http://192.168.178.x:8123`).
+
 **1. apexcharts-card installieren**
-HACS → Frontend → „apexcharts-card“ suchen → Herunterladen.
+Einstellungen → **Marketplace** → „apexcharts-card“ suchen → installieren.
+(HACS läuft ab Home Assistant 2026.11 nicht mehr, es wurde durch den eingebauten Marketplace ersetzt.)
 
 **2. Repository nach Home Assistant holen**
-Add-on „Terminal & SSH“ öffnen und einmalig ausführen:
+Add-on „Terminal & SSH“ installieren, starten und öffnen, dann einmalig ausführen:
 
 ```bash
 cd /config
@@ -51,6 +61,7 @@ recorder:
   exclude:
     entities:
       - sensor.energy_charts_public_power
+      - sensor.energy_charts_day_ahead
 ```
 
 Falls `homeassistant:` oder `recorder:` schon existieren, die Zeilen dort ergänzen statt doppelt anlegen.
@@ -62,13 +73,17 @@ Einstellungen → System → Neu starten. Danach erscheint „Strommix“ in der
 Entwicklerwerkzeuge → Zustände → `sensor.energy_charts_public_power`.
 Der Zustand ist die Anzahl der Zeitpunkte (> 0 = Daten sind da). Im Attribut `production_types` stehen die Namen der Erzeugungsarten. Bleibt eine Fläche im Diagramm leer, den Namen in `strommix.yaml` (`x.name === '...'`) an diese Schreibweise anpassen.
 
-## Aktualisieren
+## Aktualisieren und Zusammenarbeit
+
+Änderungen werden **nur im GitHub-Repo** gemacht (Branch + Pull Request), nie direkt in Home Assistant – sonst gibt es beim Aktualisieren Konflikte. In Home Assistant dann:
 
 ```bash
 cd /config/dene && git pull
 ```
 
-Danach Home Assistant neu starten (Sensor) bzw. Dashboard neu laden (Diagramm).
+Danach Home Assistant neu starten (neue Sensoren) bzw. Dashboard neu laden (nur Diagramme geändert).
+
+Fernzugriff fürs Team (z. B. aus der Uni): Home Assistant Cloud (Nabu Casa) oder Tailscale – noch nicht eingerichtet. Home Assistant ist nur erreichbar, solange der Host-Rechner läuft.
 
 ## Datenquelle und Lizenz
 
