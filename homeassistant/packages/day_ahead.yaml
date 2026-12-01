@@ -1,4 +1,4 @@
-# Day-Ahead-Spotpreis Gebotszone DE-LU, Montag der aktuellen Woche bis morgen
+# Day-Ahead-Spotpreis Gebotszone DE-LU, gestern bis morgen
 #
 # API: /price?bzn=DE-LU  (Energy-Charts, Fraunhofer ISE)
 # Antwort (vereinfacht):
@@ -9,7 +9,7 @@
 
 rest:
   - resource_template: >-
-      https://api.energy-charts.info/price?bzn=DE-LU&start={{ (now() - timedelta(days=now().weekday())).strftime('%Y-%m-%d') }}&end={{ (now() + timedelta(days=1)).strftime('%Y-%m-%d') }}
+      https://api.energy-charts.info/price?bzn=DE-LU&start={{ (now() - timedelta(days=1)).strftime('%Y-%m-%d') }}&end={{ (now() + timedelta(days=1)).strftime('%Y-%m-%d') }}
     scan_interval: 900   # 15 Minuten – Rate Limit für /price: ca. 2 Anfragen/min
     timeout: 30
     sensor:

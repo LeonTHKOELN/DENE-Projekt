@@ -6,10 +6,12 @@ Masterprojekt „Optimierung von Stromkosten unter flexiblen Tarifen, dynamische
 
 Dashboard „Strommix“ in Home Assistant, Daten live über die Energy-Charts API:
 
-1. **Öffentliche Nettostromerzeugung DE** – aktuelle Woche nach Erzeugungsart (wie auf [energy-charts.info](https://www.energy-charts.info/charts/power/chart.htm))
-2. **Strommix jetzt** – Kreisdiagramm, Anteil je Erzeugungsart
-3. **Börsenpreis vs. Stromgestehungskosten des Mixes** – Day-Ahead-Preis gegen mixgewichtete LCOE (Ansatz, Min, Max). LCOE-Werte in [`parameter/lcoe.csv`](parameter/lcoe.csv), editierbar in Excel oder GitHub – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md)
-4. **Day-Ahead-Spotpreis DE-LU** – heute und morgen in ct/kWh
+1. **KPI-Kacheln** – Stromgestehungskosten (LCOE) des aktuellen Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
+2. **Erzeugung nach Quelle** – letzte 48 Stunden, Erneuerbare unten, Fossile oben, Last als Linie
+3. **Strommix jetzt** (Kreisdiagramm, gruppierte Legende) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
+4. **Börsenpreis vs. Stromgestehungskosten** – Day-Ahead-Preis gegen mixgewichtete LCOE mit Min–Max-Band, gestern bis morgen
+
+LCOE-Werte in [`parameter/lcoe.csv`](parameter/lcoe.csv), editierbar in Excel oder GitHub – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md).
 
 ```
 Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm im Dashboard
@@ -24,7 +26,9 @@ Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm
 | `homeassistant/packages/day_ahead.yaml` | REST-Sensor Day-Ahead-Preis (`/price`) |
 | `homeassistant/packages/lcoe.yaml` | Sensor, der `parameter/lcoe.csv` einliest |
 | `homeassistant/scripts/read_lcoe.py` | Liest die CSV (Excel-Format) und gibt JSON aus |
-| `homeassistant/dashboards/strommix.yaml` | Dashboard mit allen Diagrammen |
+| `homeassistant/packages/strommix_kennzahlen.yaml` | Kennzahlen des aktuellen Mixes (LCOE, EE-Anteil, Börsenpreis, Differenz) |
+| `homeassistant/dashboards/strommix.yaml` | Dashboard – **erzeugt** von `tools/build_dashboard.py`, nicht von Hand ändern |
+| `tools/build_dashboard.py` | Erzeugt das Dashboard-YAML: `python3 tools/build_dashboard.py` |
 | `parameter/lcoe.csv` | Stromgestehungskosten je Erzeugungsart (Fraunhofer ISE 2024) |
 | `tests/` | Tests (`pytest`) |
 
@@ -69,6 +73,7 @@ recorder:
       - sensor.energy_charts_public_power
       - sensor.energy_charts_day_ahead
       - sensor.lcoe_parameter
+      - sensor.lcoe_mix_aktuell
 ```
 
 Falls `homeassistant:` oder `recorder:` schon existieren, die Zeilen dort ergänzen statt doppelt anlegen.

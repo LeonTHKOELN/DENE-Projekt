@@ -1,8 +1,8 @@
 ﻿energy_charts_name;kategorie;lcoe_min_ct_kwh;lcoe_max_ct_kwh;lcoe_ansatz_ct_kwh;quelle;anmerkung
-Solar;Photovoltaik (alle Anlagengrößen);4,10;14,40;9,25;Fraunhofer ISE 2024, S. 3/21;Spanne PV-Freifläche (4,1) bis PV-Dach klein (14,4), Energy-Charts unterscheidet nicht nach Anlagengröße
+Solar;Photovoltaik;4,10;14,40;9,25;Fraunhofer ISE 2024, S. 3/21;Spanne PV-Freifläche (4,1) bis PV-Dach klein (14,4), Energy-Charts unterscheidet nicht nach Anlagengröße
 Wind onshore;Wind onshore;4,30;9,20;6,75;Fraunhofer ISE 2024, S. 3/24;
 Wind offshore;Wind offshore;5,50;10,30;7,90;Fraunhofer ISE 2024, S. 3/19;
-Biomass;Biomasse (fest + Biogas);11,50;32,50;22,00;Fraunhofer ISE 2024, S. 3/19;Spanne feste Biomasse (11,5-23,5) und Biogas (20,2-32,5) zusammengefasst
+Biomass;Biomasse;11,50;32,50;22,00;Fraunhofer ISE 2024, S. 3/19;Spanne feste Biomasse (11,5-23,5) und Biogas (20,2-32,5) zusammengefasst
 Fossil brown coal / lignite;Braunkohle;15,10;25,70;20,40;Fraunhofer ISE 2024, S. 3/19;
 Fossil hard coal;Steinkohle;17,30;29,30;23,30;Fraunhofer ISE 2024, S. 3;
 Fossil gas;Erdgas (GuD);10,90;18,10;14,50;Fraunhofer ISE 2024, S. 3/19;Annahme: Gasflotte als GuD, Gasturbine wäre 15,4-32,6
@@ -12,3 +12,5 @@ Fossil oil;Öl;;;;;nicht in der Studie
 Waste;Müll;;;;;nicht in der Studie
 Others;Andere;;;;;nicht in der Studie
 Geothermal;Geothermie;;;;;nicht in der Studie
+Hydro water reservoir;Speicherwasser;;;;;nicht in der Studie
+Fossil coal-derived gas;Kohlegas;;;;;nicht in der Studie
