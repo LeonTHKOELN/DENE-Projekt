@@ -94,26 +94,47 @@ kpis = [
     {"type": "markdown", "content": L(f"""
         {{% set d = {D} %}}
         Stromgestehungskosten des Mixes
-        # {{{{ '%.1f' | format(states('sensor.lcoe_mix_aktuell') | float(0)) {F} }}}} <small>ct/kWh</small>
+        {{% if d is mapping and d.lcoe_mix is not none %}}
+        # {{{{ '%.1f' | format(d.lcoe_mix) {F} }}}} <small>ct/kWh</small>
         <small>Spanne {{{{ '%.1f' | format(d.lcoe_mix_min or 0) {F} }}}}–{{{{ '%.1f' | format(d.lcoe_mix_max or 0) {F} }}}} · Fraunhofer ISE 2024, Neuanlagen</small>
+        {{% else %}}
+        # – <small>ct/kWh</small>
+        <small>Daten werden geladen …</small>
+        {{% endif %}}
     """)},
     {"type": "markdown", "content": L(f"""
         Börsenpreis Day-Ahead
+        {{% if has_value('sensor.boersenpreis_aktuell') and states('sensor.boersenpreis_aktuell') | float(0) != 0 %}}
         # {{{{ '%.1f' | format(states('sensor.boersenpreis_aktuell') | float(0)) {F} }}}} <small>ct/kWh</small>
         <small>laufende Viertelstunde ab {{{{ (now().timestamp() // 900 * 900) | timestamp_custom('%H:%M') }}}} Uhr</small>
+        {{% else %}}
+        # – <small>ct/kWh</small>
+        <small>Daten werden geladen …</small>
+        {{% endif %}}
     """)},
     {"type": "markdown", "content": L(f"""
-        {{% set x = states('sensor.boersenpreis_minus_lcoe_mix') | float(0) %}}
+        {{% set d = {D} %}}
         Börsenpreis − LCOE
+        {{% if d is mapping and d.lcoe_mix is not none and states('sensor.boersenpreis_aktuell') | float(0) != 0 %}}
+        {{% set x = states('sensor.boersenpreis_aktuell') | float(0) - d.lcoe_mix %}}
         # {{{{ ('+' if x > 0 else '') ~ ('%.1f' | format(x) {F}) }}}} <small>ct/kWh</small>
         {{% if x >= 0 %}}<font color="#0F7B5A">**Markt über Vollkosten**</font>{{% else %}}<font color="#B4452B">**Markt unter Vollkosten**</font>{{% endif %}}
         <small>Vergleich mit Vollkosten eines Neubaus mit diesem Mix</small>
+        {{% else %}}
+        # – <small>ct/kWh</small>
+        <small>Daten werden geladen …</small>
+        {{% endif %}}
     """)},
     {"type": "markdown", "content": L(f"""
         {{% set d = {D} %}}
         Anteil Erneuerbare
+        {{% if d is mapping %}}
         # {{{{ '%.0f' | format(d.ee_anteil or 0) }}}} <small>%</small>
         <small><font color="#5E9E5B">■</font> {{{{ '%.1f' | format(d.ee_anteil or 0) {F} }}}} % erneuerbar · <font color="#8B6B4E">■</font> {{{{ '%.1f' | format(d.fossil_anteil or 0) {F} }}}} % fossil · Stand {{{{ d.stand }}}}</small>
+        {{% else %}}
+        # – <small>%</small>
+        <small>Daten werden geladen …</small>
+        {{% endif %}}
     """)},
 ]
 
