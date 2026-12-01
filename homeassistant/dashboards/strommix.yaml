@@ -1,293 +1,383 @@
 # Dashboard "Strommix" (YAML-Modus)
-# Zeigt die öffentliche Nettostromerzeugung in Deutschland für die aktuelle Woche
-# als gestapeltes Flächendiagramm – wie auf energy-charts.info.
 #
-# Datenquelle: sensor.energy_charts_public_power
-#   (definiert in homeassistant/packages/energy_charts.yaml)
-# Voraussetzung: apexcharts-card aus HACS (Frontend)
+# Karten:
+#   1. Öffentliche Nettostromerzeugung DE (MW), letzte 7 Tage, gestapelt
+#   2. Anteil je Erzeugungsart an der Nettoerzeugung (%), letzte 7 Tage, gestapelt auf 100 %
+#   3. Day-Ahead-Spotpreis DE-LU, heute + morgen (ct/kWh)
 #
-# Jede Reihe sucht sich aus dem Attribut "production_types" die passende
-# Erzeugungsart heraus (x.name === '...') und zeichnet sie.
+# Datenquellen (homeassistant/packages/):
+#   sensor.energy_charts_public_power  (energy_charts.yaml)
+#   sensor.energy_charts_day_ahead     (day_ahead.yaml)
+# Voraussetzung: apexcharts-card (Marketplace)
+#
+# Hinweise zur Darstellung:
+#   - Alle Reihen werden auf gleiche Länge gebracht (Lücken = 0), sonst stapelt ApexCharts nicht.
+#   - extend_to: false verhindert, dass der letzte Wert bis zum Diagrammende verlängert wird.
+#   - Anteil = Erzeugung der Kategorie / Summe aller Erzeugungsarten * 100. Nicht mitgezählt:
+#     Last, Residuallast, Anteils-Reihen, Pumpspeicher-Verbrauch, grenzüberschreitender Handel.
 
 title: Strommix
 views:
   - title: Strommix
     path: strommix
     icon: mdi:transmission-tower
-    cards:
-    - type: custom:apexcharts-card
-      header:
-        show: true
-        title: Öffentliche Nettostromerzeugung DE – aktuelle Woche
-        show_states: false
-      graph_span: 7d
-      span:
-        start: isoWeek
-      now:
-        show: true
-        label: jetzt
-      stacked: true
-      update_interval: 15min
-      yaxis:
-        - min: 0
-          decimals: 0
-      apex_config:
-        chart: {height: 380}
-        legend: {position: bottom}
-        yaxis: {title: {text: Leistung (MW)}}
-      all_series_config:
-        type: area
-        opacity: 0.85
-        stroke_width: 0
-        unit: MW
-      series:
-        - entity: sensor.energy_charts_public_power
-          name: Laufwasser
-          color: '#3b3bd1'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Hydro Run-of-River');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Biomasse
-          color: '#4caf50'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Biomass');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Braunkohle
-          color: '#a89584'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil brown coal / lignite');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Steinkohle
-          color: '#555555'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil hard coal');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Öl
-          color: '#8c7a6b'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil oil');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Erdgas
-          color: '#f0a875'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Fossil gas');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Pumpspeicher
-          color: '#4aa3df'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Hydro pumped storage');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Andere
-          color: '#a998c4'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Others');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Wind offshore
-          color: '#2d6a8f'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Wind offshore');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Wind onshore
-          color: '#b7cdb0'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Wind onshore');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-        - entity: sensor.energy_charts_public_power
-          name: Solar
-          color: '#f5c518'
-          data_generator: |
-            const a = entity.attributes, p = a.production_types.find(x => x.name === 'Solar');
-            return p ? a.unix_seconds.map((t, i) => [t * 1000, p.data[i]]).filter(d => d[1] !== null) : [];
-
-    # Day-Ahead-Spotpreis heute + morgen, umgerechnet EUR/MWh -> ct/kWh (÷ 10)
-    - type: custom:apexcharts-card
-      header:
-        show: true
-        title: Day-Ahead-Preis DE-LU heute und morgen (ct/kWh)
-      graph_span: 2d
-      span:
-        start: day
-      now:
-        show: true
-        label: jetzt
-      series:
-        - entity: sensor.energy_charts_day_ahead
-          name: Spotpreis
-          type: column
-          unit: ct/kWh
-          color: '#6a4c93'
-          data_generator: |
-            const a = entity.attributes;
-            return a.unix_seconds.map((t, i) => [t * 1000, a.price[i]]).filter(d => d[1] !== null).map(d => [d[0], d[1] / 10]);
-
-    # Anteil jeder Erzeugungsart an der gesamten öffentlichen Nettoerzeugung (%)
-    # Anteil = Erzeugung der Kategorie / Summe aller Erzeugungsarten * 100
-    # Nicht mitgezählt: Last, Residuallast, Anteils-Reihen, Pumpspeicher-Verbrauch,
-    # grenzüberschreitender Handel (das sind keine Erzeugungsarten).
-    - type: custom:apexcharts-card
-      header:
-        show: true
-        title: Anteil je Erzeugungsart an der Nettoerzeugung (%) – aktuelle Woche
-        show_states: false
-      graph_span: 7d
-      span:
-        start: isoWeek
-      now:
-        show: true
-        label: jetzt
-      stacked: true
-      yaxis:
-        - min: 0
-          max: 100
-          decimals: 0
-      apex_config:
-        chart: {height: 380}
-        legend: {position: bottom}
-      all_series_config:
-        type: area
-        opacity: 0.85
-        stroke_width: 0
-        unit: '%'
-        float_precision: 1
-      series:
-        - entity: sensor.energy_charts_public_power
-          name: Laufwasser
-          color: '#3b3bd1'
-          data_generator: |
-            const a = entity.attributes, N = 'Hydro Run-of-River';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Biomasse
-          color: '#4caf50'
-          data_generator: |
-            const a = entity.attributes, N = 'Biomass';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Braunkohle
-          color: '#a89584'
-          data_generator: |
-            const a = entity.attributes, N = 'Fossil brown coal / lignite';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Steinkohle
-          color: '#555555'
-          data_generator: |
-            const a = entity.attributes, N = 'Fossil hard coal';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Öl
-          color: '#8c7a6b'
-          data_generator: |
-            const a = entity.attributes, N = 'Fossil oil';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Erdgas
-          color: '#f0a875'
-          data_generator: |
-            const a = entity.attributes, N = 'Fossil gas';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Pumpspeicher
-          color: '#4aa3df'
-          data_generator: |
-            const a = entity.attributes, N = 'Hydro pumped storage';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Andere
-          color: '#a998c4'
-          data_generator: |
-            const a = entity.attributes, N = 'Others';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Wind offshore
-          color: '#2d6a8f'
-          data_generator: |
-            const a = entity.attributes, N = 'Wind offshore';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Wind onshore
-          color: '#b7cdb0'
-          data_generator: |
-            const a = entity.attributes, N = 'Wind onshore';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
-        - entity: sensor.energy_charts_public_power
-          name: Solar
-          color: '#f5c518'
-          data_generator: |
-            const a = entity.attributes, N = 'Solar';
-            const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-            const p = gen.find(q => q.name === N);
-            if (!p) return [];
-            return a.unix_seconds.map((t, i) => {
-              const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] || 0), 0);
-              return [t * 1000, (sum > 0 && p.data[i] !== null) ? p.data[i] / sum * 100 : null];
-            }).filter(d => d[1] !== null);
+    type: sections
+    max_columns: 1
+    sections:
+      - type: grid
+        column_span: 1
+        cards:
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Öffentliche Nettostromerzeugung DE – letzte 7 Tage
+              show_states: false
+            graph_span: 7d
+            now:
+              show: false
+            stacked: true
+            update_interval: 15min
+            yaxis:
+              - min: 0
+                decimals: 0
+            apex_config:
+              chart: {height: 360}
+              legend: {position: bottom}
+              tooltip: {shared: true}
+              yaxis: {title: {text: 'Leistung (MW)'}}
+            all_series_config:
+              type: area
+              curve: smooth
+              opacity: 0.9
+              stroke_width: 0
+              extend_to: false
+              unit: 'MW'
+              float_precision: 0
+            series:
+              - entity: sensor.energy_charts_public_power
+                name: Laufwasser
+                color: '#3b3bd1'
+                data_generator: |
+                  const a = entity.attributes, N = 'Hydro Run-of-River';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Biomasse
+                color: '#4caf50'
+                data_generator: |
+                  const a = entity.attributes, N = 'Biomass';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Braunkohle
+                color: '#a89584'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil brown coal / lignite';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Steinkohle
+                color: '#555555'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil hard coal';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Öl
+                color: '#8c7a6b'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil oil';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Erdgas
+                color: '#f0a875'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil gas';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Pumpspeicher
+                color: '#4aa3df'
+                data_generator: |
+                  const a = entity.attributes, N = 'Hydro pumped storage';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Andere
+                color: '#a998c4'
+                data_generator: |
+                  const a = entity.attributes, N = 'Others';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Wind offshore
+                color: '#2d6a8f'
+                data_generator: |
+                  const a = entity.attributes, N = 'Wind offshore';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Wind onshore
+                color: '#b7cdb0'
+                data_generator: |
+                  const a = entity.attributes, N = 'Wind onshore';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+              - entity: sensor.energy_charts_public_power
+                name: Solar
+                color: '#f5c518'
+                data_generator: |
+                  const a = entity.attributes, N = 'Solar';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => [t * 1000, p.data[i] ?? 0]);
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Anteil je Erzeugungsart an der Nettoerzeugung – letzte 7 Tage
+              show_states: false
+            graph_span: 7d
+            now:
+              show: false
+            stacked: true
+            update_interval: 15min
+            yaxis:
+              - min: 0
+                max: 100
+                decimals: 0
+            apex_config:
+              chart: {height: 360}
+              legend: {position: bottom}
+              tooltip: {shared: true}
+              yaxis: {title: {text: 'Anteil (%)'}}
+            all_series_config:
+              type: area
+              curve: smooth
+              opacity: 0.9
+              stroke_width: 0
+              extend_to: false
+              unit: '%'
+              float_precision: 1
+            series:
+              - entity: sensor.energy_charts_public_power
+                name: Laufwasser
+                color: '#3b3bd1'
+                data_generator: |
+                  const a = entity.attributes, N = 'Hydro Run-of-River';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Biomasse
+                color: '#4caf50'
+                data_generator: |
+                  const a = entity.attributes, N = 'Biomass';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Braunkohle
+                color: '#a89584'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil brown coal / lignite';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Steinkohle
+                color: '#555555'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil hard coal';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Öl
+                color: '#8c7a6b'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil oil';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Erdgas
+                color: '#f0a875'
+                data_generator: |
+                  const a = entity.attributes, N = 'Fossil gas';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Pumpspeicher
+                color: '#4aa3df'
+                data_generator: |
+                  const a = entity.attributes, N = 'Hydro pumped storage';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Andere
+                color: '#a998c4'
+                data_generator: |
+                  const a = entity.attributes, N = 'Others';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Wind offshore
+                color: '#2d6a8f'
+                data_generator: |
+                  const a = entity.attributes, N = 'Wind offshore';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Wind onshore
+                color: '#b7cdb0'
+                data_generator: |
+                  const a = entity.attributes, N = 'Wind onshore';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+              - entity: sensor.energy_charts_public_power
+                name: Solar
+                color: '#f5c518'
+                data_generator: |
+                  const a = entity.attributes, N = 'Solar';
+                  const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
+                  const p = gen.find(q => q.name === N);
+                  if (!p) return [];
+                  let last = -1;
+                  gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; }));
+                  return a.unix_seconds.slice(0, last + 1).map((t, i) => {
+                    const sum = gen.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0);
+                    return [t * 1000, sum > 0 ? Math.max(0, p.data[i] ?? 0) / sum * 100 : 0];
+                  });
+          - type: custom:apexcharts-card
+            header:
+              show: true
+              title: Day-Ahead-Preis DE-LU heute und morgen (ct/kWh)
+              show_states: false
+            graph_span: 2d
+            span:
+              start: day
+            now:
+              show: true
+              label: jetzt
+            apex_config:
+              chart: {height: 260}
+              yaxis: {title: {text: 'ct/kWh'}}
+            series:
+              - entity: sensor.energy_charts_day_ahead
+                name: Spotpreis
+                type: column
+                unit: ct/kWh
+                float_precision: 2
+                color: '#6a4c93'
+                data_generator: |
+                  const a = entity.attributes;
+                  return a.unix_seconds.map((t, i) => [t * 1000, a.price[i]]).filter(d => d[1] !== null).map(d => [d[0], d[1] / 10]);
