@@ -7,42 +7,43 @@ yaml.add_representer(Lit, lit_rep, Dumper=yaml.SafeDumper)
 L = lambda s: Lit(textwrap.dedent(s).strip('\n') + '\n')
 
 FILTER = "!/load|share|consumption|cross border/i.test(q.name)"
-# Jede Erzeugungsart der API einzeln (Transparenz). Reihenfolge = Stapel von unten nach oben.
+# Jede Erzeugungsart der API einzeln (Transparenz). Reihenfolge und Farben wie bei energy-charts.info
+# (Stapel von unten nach oben), damit das Diagramm direkt mit dem Original verglichen werden kann.
 # (API-Name, Anzeigename, Farbe, Gruppe) – Farben identisch in packages/strommix_kennzahlen.yaml
 CATS = [
-    ('Hydro Run-of-River', 'Laufwasser', '#4357B8', 'Erneuerbar'),
-    ('Hydro water reservoir', 'Speicherwasser', '#8C9BE6', 'Erneuerbar'),
-    ('Geothermal', 'Geothermie', '#B5653B', 'Erneuerbar'),
-    ('Biomass', 'Biomasse', '#5E9E5B', 'Erneuerbar'),
-    ('Wind offshore', 'Wind offshore', '#1F5F99', 'Erneuerbar'),
-    ('Wind onshore', 'Wind onshore', '#7DB3E0', 'Erneuerbar'),
-    ('Solar', 'Solar', '#F2C14E', 'Erneuerbar'),
-    ('Fossil brown coal / lignite', 'Braunkohle', '#8B6B4E', 'Fossil'),
-    ('Fossil hard coal', 'Steinkohle', '#4B4F55', 'Fossil'),
-    ('Fossil coal-derived gas', 'Kohlegas', '#7A6A8C', 'Fossil'),
-    ('Fossil oil', 'Öl', '#A33B3B', 'Fossil'),
-    ('Fossil gas', 'Erdgas', '#E39A5B', 'Fossil'),
-    ('Hydro pumped storage', 'Pumpspeicher', '#2CA6A4', 'Sonstige'),
-    ('Waste', 'Müll', '#8A8F96', 'Sonstige'),
-    ('Others', 'Andere', '#C4C7CC', 'Sonstige'),
+    ('Hydro Run-of-River', 'Laufwasser', '#3949C6', 'Erneuerbar'),
+    ('Biomass', 'Biomasse', '#5FAE5F', 'Erneuerbar'),
+    ('Fossil brown coal / lignite', 'Braunkohle', '#A89888', 'Fossil'),
+    ('Fossil hard coal', 'Steinkohle', '#555555', 'Fossil'),
+    ('Fossil oil', 'Öl', '#8E7C68', 'Fossil'),
+    ('Fossil coal-derived gas', 'Kohlegas', '#E8D3A0', 'Fossil'),
+    ('Fossil gas', 'Erdgas', '#F0AB7E', 'Fossil'),
+    ('Geothermal', 'Geothermie', '#5A5AAE', 'Erneuerbar'),
+    ('Hydro water reservoir', 'Speicherwasser', '#C9D4F8', 'Erneuerbar'),
+    ('Hydro pumped storage', 'Pumpspeicher', '#5DADE2', 'Sonstige'),
+    ('Others', 'Andere', '#A99BCB', 'Sonstige'),
+    ('Waste', 'Müll', '#6E5038', 'Sonstige'),
+    ('Wind offshore', 'Wind offshore', '#A9BFA2', 'Erneuerbar'),
+    ('Wind onshore', 'Wind onshore', '#CFE2CA', 'Erneuerbar'),
+    ('Solar', 'Solar', '#F7D47E', 'Erneuerbar'),
 ]
 layers = [(de, [api], col) for api, de, col, grp in CATS]
 LAYERS = json.dumps([l[1] for l in layers])
 NAMED = json.dumps([k for l in layers for k in l[1]])
 
-# Stundenmittel: aus 15-min-Werten werden Stundenwerte (4x weniger Punkte -> schnelleres Zeichnen)
-HOURLY = "const hourly = (pts) => { const m = new Map(); pts.forEach(([t, v]) => { if (v === null) return; const k = Math.floor(t / 3600000) * 3600000; const e = m.get(k) || [0, 0]; e[0] += v; e[1] += 1; m.set(k, e); }); return [...m].map(([k, e]) => [k, e[0] / e[1]]); };"
+# 15-Minuten-Auflösung wie bei Energy-Charts (keine Mittelung); nur Lücken (null) werden entfernt
+HOURLY = "const clean = (pts) => pts.filter(([t, v]) => v !== null);"
 
 def gen_layer(K):
     return L(f"""
-        // kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), Stundenmittel
+        // kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), 15-min-Werte
         {HOURLY}
         const a = entity.attributes, LAYERS = {LAYERS}, K = {K};
         const gen = a.production_types.filter(q => {FILTER});
         const named = LAYERS.slice(0, K + 1).flat();
         const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
         const from = Date.now() / 1000 - 37 * 3600;
-        return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
+        return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
     """)
 
 LOAD = L(f"""
@@ -50,7 +51,7 @@ LOAD = L(f"""
     const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
     if (!p) return [];
     const from = Date.now() / 1000 - 37 * 3600;
-    return hourly(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
+    return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
 """)
 
 TOOLTIP = L("""
@@ -83,7 +84,7 @@ def lcoe_gen(key):
         const par = hass.states['sensor.lcoe_parameter'];
         if (!par || !par.attributes.{key}) return [];
         const L = par.attributes.{key}, a = entity.attributes;
-        return hourly(a.unix_seconds.map((t, i) => {{
+        return clean(a.unix_seconds.map((t, i) => {{
           let w = 0, s = 0;
           a.production_types.forEach(p => {{ const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) {{ w += v * c; s += v; }} }});
           return [t * 1000, s > 0 ? w / s : null];
@@ -272,7 +273,7 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #   - Erzeugung: apexcharts-card stapelt Flächen mit data_generator nicht. Jede Reihe liefert daher die
 #     kumulierte Summe bis zu ihrer Schicht; gezeichnet wird von oben nach unten, der Tooltip rechnet
 #     den Einzelwert zurück (Wert minus Schicht darunter).
-#   - Performance: Erzeugung und LCOE als Stundenmittel, Animationen aus (schwache Hardware/VM).
+#   - Auflösung 15 Minuten wie bei Energy-Charts; Animationen aus (schwache Hardware/VM).
 #   - LCOE-Band: Maximum als hellgrüne Fläche, Minimum als Fläche in Kartenfarbe darüber.
 #     Im dunklen Theme die Farbe von "LCOE Min" auf die Kartenfarbe des Themes ändern.
 

@@ -40,7 +40,7 @@ template:
             {% set Lmin = state_attr('sensor.lcoe_parameter', 'lcoe_min') or {} %}
             {% set Lmax = state_attr('sensor.lcoe_parameter', 'lcoe_max') or {} %}
             {% set N = state_attr('sensor.lcoe_parameter', 'namen') or {} %}
-            {% set farbe = {'Hydro Run-of-River': '#4357B8', 'Hydro water reservoir': '#8C9BE6', 'Geothermal': '#B5653B', 'Biomass': '#5E9E5B', 'Wind offshore': '#1F5F99', 'Wind onshore': '#7DB3E0', 'Solar': '#F2C14E', 'Fossil brown coal / lignite': '#8B6B4E', 'Fossil hard coal': '#4B4F55', 'Fossil coal-derived gas': '#7A6A8C', 'Fossil oil': '#A33B3B', 'Fossil gas': '#E39A5B', 'Hydro pumped storage': '#2CA6A4', 'Waste': '#8A8F96', 'Others': '#C4C7CC'} %}
+            {% set farbe = {'Hydro Run-of-River': '#3949C6', 'Biomass': '#5FAE5F', 'Fossil brown coal / lignite': '#A89888', 'Fossil hard coal': '#555555', 'Fossil oil': '#8E7C68', 'Fossil coal-derived gas': '#E8D3A0', 'Fossil gas': '#F0AB7E', 'Geothermal': '#5A5AAE', 'Hydro water reservoir': '#C9D4F8', 'Hydro pumped storage': '#5DADE2', 'Others': '#A99BCB', 'Waste': '#6E5038', 'Wind offshore': '#A9BFA2', 'Wind onshore': '#CFE2CA', 'Solar': '#F7D47E'} %}
             {% set ee = ['Solar', 'Wind onshore', 'Wind offshore', 'Biomass', 'Hydro Run-of-River', 'Hydro water reservoir', 'Geothermal'] %}
             {% set fo = ['Fossil brown coal / lignite', 'Fossil hard coal', 'Fossil gas', 'Fossil oil', 'Fossil coal-derived gas'] %}
             {% set gen = a | rejectattr('name', 'search', '(?i)load|share|consumption|cross border') | list %}
