@@ -4,7 +4,7 @@
 #
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-#   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
+#   2. Erzeugung nach Quelle und direkt darunter Börsenpreis vs. LCOE (gleiche Zeitachse), danach Legenden (zusammengesetzt aus zwei Sensoren)
 #   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
 #   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #
@@ -340,13 +340,6 @@ views:
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
           const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
-    - type: markdown
-      grid_options: *id001
-      content: |
-        **Erneuerbar** <font color="#3949C6">■</font> Laufwasser  <font color="#5FAE5F">■</font> Biomasse  <font color="#5A5AAE">■</font> Geothermie  <font color="#C9D4F8">■</font> Speicherwasser  <font color="#A9BFA2">■</font> Wind offshore  <font color="#CFE2CA">■</font> Wind onshore  <font color="#F7D47E">■</font> Solar  ·  **Fossil** <font color="#A89888">■</font> Braunkohle  <font color="#555555">■</font> Steinkohle  <font color="#8E7C68">■</font> Öl  <font color="#E8D3A0">■</font> Kohlegas  <font color="#F0AB7E">■</font> Erdgas  ·  **Sonstige** <font color="#5DADE2">■</font> Pumpspeicher  <font color="#A99BCB">■</font> Andere  <font color="#6E5038">■</font> Müll  ·  **—** Last
-  - type: grid
-    column_span: 2
-    cards:
     - type: custom:apexcharts-card
       grid_options: *id001
       header:
@@ -445,6 +438,10 @@ views:
         data_generator: |
           const a = entity.attributes, now = Date.now() / 1000;
           return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] >= now - 900).map(d => [d[0] * 1000, d[1] / 10]);
+    - type: markdown
+      grid_options: *id001
+      content: |
+        **Erneuerbar** <font color="#3949C6">■</font> Laufwasser  <font color="#5FAE5F">■</font> Biomasse  <font color="#5A5AAE">■</font> Geothermie  <font color="#C9D4F8">■</font> Speicherwasser  <font color="#A9BFA2">■</font> Wind offshore  <font color="#CFE2CA">■</font> Wind onshore  <font color="#F7D47E">■</font> Solar  ·  **Fossil** <font color="#A89888">■</font> Braunkohle  <font color="#555555">■</font> Steinkohle  <font color="#8E7C68">■</font> Öl  <font color="#E8D3A0">■</font> Kohlegas  <font color="#F0AB7E">■</font> Erdgas  ·  **Sonstige** <font color="#5DADE2">■</font> Pumpspeicher  <font color="#A99BCB">■</font> Andere  <font color="#6E5038">■</font> Müll  ·  **—** Last
     - type: markdown
       grid_options: *id001
       content: |

@@ -223,7 +223,7 @@ price_legend = L("""
 """)
 
 pp = "sensor.energy_charts_public_power"
-dash = {"title": "Strommix", "views": [{
+_dash_tmp = {"title": "Strommix", "views": [{
     "title": "Strommix", "path": "strommix", "icon": "mdi:transmission-tower",
     "type": "sections", "max_columns": 2,
     "sections": [
@@ -271,13 +271,25 @@ dash = {"title": "Strommix", "views": [{
             {"type": "markdown", "grid_options": full, "title": "Was kostet der aktuelle Mix?", "content": kosten}]},
     ]}]}
 
+# Anordnung: Erzeugungs-Chart und Preis-Chart direkt untereinander (gleiche Zeitachse), Legenden darunter
+_secs = _dash_tmp["views"][0]["sections"]
+def _find(text):
+    return next(x for x in _secs if text in str(x["cards"][0].get("header", {}).get("title", "")) or text in str(x["cards"][0].get("title", "")) or text in str(x["cards"][0].get("heading", "")))
+_kpi, _gen, _preis = _find("Strommix Deutschland"), _find("Erzeugung nach Quelle"), _find("Börsenpreis vs.")
+_mix, _kosten = _find("Strommix jetzt"), _find("Was kostet")
+_gen_chart, _gen_legend = _gen["cards"]
+_preis_chart, _preis_legend = _preis["cards"]
+_charts = {"type": "grid", "column_span": 2, "cards": [_gen_chart, _preis_chart, _gen_legend, _preis_legend]}
+_dash_tmp["views"][0]["sections"] = [_kpi, _charts, _mix, _kosten]
+dash = _dash_tmp
+
 HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.12.2026
 # ERZEUGT von tools/build_dashboard.py – Änderungen bitte dort vornehmen und neu erzeugen:
 #   python3 tools/build_dashboard.py
 #
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-#   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
+#   2. Erzeugung nach Quelle und direkt darunter Börsenpreis vs. LCOE (gleiche Zeitachse), danach Legenden (zusammengesetzt aus zwei Sensoren)
 #   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
 #   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #
