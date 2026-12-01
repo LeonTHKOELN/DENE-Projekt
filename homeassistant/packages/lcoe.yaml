@@ -1,0 +1,25 @@
+# LCOE-Parameter (Stromgestehungskosten) aus parameter/lcoe.csv
+#
+# Die CSV ist die einzige Stelle, an der die Werte gepflegt werden
+# (Excel oder GitHub-Webeditor). Nach einer Änderung: git pull in /config/dene,
+# der Sensor liest die Datei spätestens nach 5 Minuten neu ein.
+#
+# Sensor-Attribute:
+#   lcoe      {Energy-Charts-Name: Ansatzwert ct/kWh}
+#   lcoe_min  {…: Minimum ct/kWh}
+#   lcoe_max  {…: Maximum ct/kWh}
+#   fehler    Liste nicht lesbarer Zeilen (sollte leer sein)
+# Zustand = Anzahl Kategorien mit Ansatzwert
+
+command_line:
+  - sensor:
+      name: LCOE Parameter
+      unique_id: lcoe_parameter
+      command: "python3 /config/dene/homeassistant/scripts/read_lcoe.py /config/dene/parameter/lcoe.csv"
+      value_template: "{{ value_json.n }}"
+      json_attributes:
+        - lcoe
+        - lcoe_min
+        - lcoe_max
+        - fehler
+      scan_interval: 300

@@ -1,0 +1,44 @@
+# Parameter
+
+## `lcoe.csv` – Stromgestehungskosten je Erzeugungsart
+
+Wird im Home-Assistant-Dashboard für den Vergleich **Börsenpreis vs. Stromgestehungskosten des Strommixes** verwendet.
+
+### Bearbeiten
+
+- **Excel:** Datei öffnen, Werte ändern, als „CSV UTF-8 (Trennzeichen-getrennt)“ speichern. Semikolon und Dezimalkomma sind in Ordnung.
+- **GitHub:** Datei öffnen → Stift-Symbol → ändern → „Commit changes“.
+- Danach in Home Assistant: `cd /config/dene && git pull`. Der Sensor liest die Datei spätestens nach 5 Minuten neu ein.
+
+### Spalten
+
+| Spalte | Bedeutung |
+|---|---|
+| `energy_charts_name` | Name der Erzeugungsart in der Energy-Charts API – **nicht ändern** |
+| `kategorie` | deutsche Bezeichnung |
+| `lcoe_min_ct_kwh` / `lcoe_max_ct_kwh` | Spanne laut Quelle |
+| `lcoe_ansatz_ct_kwh` | **Wert, der gerechnet wird.** Startwert = Mittelwert aus Min und Max, frei anpassbar |
+| `quelle`, `anmerkung` | Herkunft und Annahmen – bei Änderungen bitte mitpflegen |
+
+Leere Ansatzwerte: Die Kategorie wird bei der Gewichtung **nicht berücksichtigt** (z. B. Laufwasser, Pumpspeicher, Öl, Müll, Andere).
+
+### Berechnung
+
+Für jede Viertelstunde *t*:
+
+LCOE_Mix(t) = Σ P_i(t) · LCOE_i / Σ P_i(t)
+
+mit P_i = öffentliche Nettoerzeugung der Kategorie *i* (Energy-Charts) über alle Kategorien mit Ansatzwert. Analog für Minimum und Maximum.
+
+### Quelle der Startwerte
+
+Kost, C.; Müller, P.; Sepúlveda Schweiger, J.; Fluri, V.; Thomsen, J. (2024): *Stromgestehungskosten Erneuerbare Energien.* Fraunhofer ISE, Freiburg, Juli 2024.
+<https://www.ise.fraunhofer.de/content/dam/ise/de/documents/publications/studies/DE2024_ISE_Studie_Stromgestehungskosten_Erneuerbare_Energien.pdf>
+
+Wichtige Annahmen der Studie: **Neuanlagen** mit Bezugsjahr 2024 (reale Werte), CO₂-Preis 75–90 €/t (2024), Erdgas 38 €/MWh, ohne Systemkosten (Backup, Netzausbau).
+
+### Grenzen der Methode (für den Bericht)
+
+1. **Neuanlagen vs. Bestand:** Die LCOE gelten für neu gebaute Kraftwerke. Der tatsächliche Kraftwerkspark ist größtenteils abgeschrieben; seine Kosten liegen bei fossilen Anlagen eher bei den Grenzkosten (Brennstoff + CO₂).
+2. **Börsenpreis ≠ Durchschnittskosten:** Der Day-Ahead-Preis bildet sich nach dem Merit-Order-Prinzip aus den **Grenzkosten des teuersten noch benötigten Kraftwerks**. LCOE sind **Vollkosten** inkl. Kapital. Der Vergleich zeigt daher, ob die Markterlöse die Vollkosten eines Neubaus mit diesem Mix decken würden – nicht, was der Strom „wirklich kostet“.
+3. **Zuordnung:** Energy-Charts unterscheidet nicht nach Anlagengröße (PV) oder Technik (Gas-GuD vs. Gasturbine, Biogas vs. feste Biomasse); die Zuordnung ist eine Modellannahme (siehe Spalte `anmerkung`).

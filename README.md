@@ -4,10 +4,12 @@ Masterprojekt „Optimierung von Stromkosten unter flexiblen Tarifen, dynamische
 
 ## Aktueller Stand
 
-Dashboard „Strommix“ in Home Assistant mit zwei Diagrammen, Daten live über die Energy-Charts API:
+Dashboard „Strommix“ in Home Assistant, Daten live über die Energy-Charts API:
 
-1. **Öffentliche Nettostromerzeugung DE** – aktuelle Woche, gestapelt nach Erzeugungsart (wie auf [energy-charts.info](https://www.energy-charts.info/charts/power/chart.htm))
-2. **Day-Ahead-Spotpreis DE-LU** – heute und morgen in ct/kWh
+1. **Öffentliche Nettostromerzeugung DE** – aktuelle Woche nach Erzeugungsart (wie auf [energy-charts.info](https://www.energy-charts.info/charts/power/chart.htm))
+2. **Strommix jetzt** – Kreisdiagramm, Anteil je Erzeugungsart
+3. **Börsenpreis vs. Stromgestehungskosten des Mixes** – Day-Ahead-Preis gegen mixgewichtete LCOE (Ansatz, Min, Max). LCOE-Werte in [`parameter/lcoe.csv`](parameter/lcoe.csv), editierbar in Excel oder GitHub – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md)
+4. **Day-Ahead-Spotpreis DE-LU** – heute und morgen in ct/kWh
 
 ```
 Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm im Dashboard
@@ -20,7 +22,11 @@ Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm
 |---|---|
 | `homeassistant/packages/energy_charts.yaml` | REST-Sensor Stromerzeugung (`/public_power`) |
 | `homeassistant/packages/day_ahead.yaml` | REST-Sensor Day-Ahead-Preis (`/price`) |
-| `homeassistant/dashboards/strommix.yaml` | Dashboard mit beiden Diagrammen |
+| `homeassistant/packages/lcoe.yaml` | Sensor, der `parameter/lcoe.csv` einliest |
+| `homeassistant/scripts/read_lcoe.py` | Liest die CSV (Excel-Format) und gibt JSON aus |
+| `homeassistant/dashboards/strommix.yaml` | Dashboard mit allen Diagrammen |
+| `parameter/lcoe.csv` | Stromgestehungskosten je Erzeugungsart (Fraunhofer ISE 2024) |
+| `tests/` | Tests (`pytest`) |
 
 ## Einrichtung in Home Assistant
 
@@ -62,6 +68,7 @@ recorder:
     entities:
       - sensor.energy_charts_public_power
       - sensor.energy_charts_day_ahead
+      - sensor.lcoe_parameter
 ```
 
 Falls `homeassistant:` oder `recorder:` schon existieren, die Zeilen dort ergänzen statt doppelt anlegen.

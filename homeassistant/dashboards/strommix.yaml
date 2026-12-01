@@ -4,11 +4,13 @@
 #   1. Öffentliche Nettostromerzeugung DE (MW), aktuelle Woche, Flächendiagramm
 #   2. Strommix jetzt: Kreisdiagramm (Donut) mit dem letzten verfügbaren 15-min-Wert je Erzeugungsart
 #      (Prozentanteile berechnet das Diagramm aus den MW-Werten)
-#   3. Day-Ahead-Spotpreis DE-LU, heute + morgen (ct/kWh)
+#   3. Börsenpreis vs. mixgewichtete Stromgestehungskosten (LCOE aus parameter/lcoe.csv)
+#   4. Day-Ahead-Spotpreis DE-LU, heute + morgen (ct/kWh)
 #
 # Datenquellen (homeassistant/packages/):
 #   sensor.energy_charts_public_power  (energy_charts.yaml)
 #   sensor.energy_charts_day_ahead     (day_ahead.yaml)
+#   sensor.lcoe_parameter              (lcoe.yaml -> parameter/lcoe.csv)
 # Voraussetzung: apexcharts-card (Marketplace)
 #
 # Jede Reihe sucht sich aus dem Attribut "production_types" die passende
@@ -249,6 +251,95 @@ views:
               if (p.data[i] !== null) return [[a.unix_seconds[i] * 1000, Math.max(0, p.data[i])]];
             }
             return [];
+
+    # Börsenpreis vs. mixgewichtete Stromgestehungskosten (LCOE)
+    # LCOE-Werte: parameter/lcoe.csv (Excel/GitHub), Sensor: packages/lcoe.yaml
+    # Gewichtet mit der aktuellen Erzeugung je Kategorie; Kategorien ohne Wert in der CSV fallen raus.
+    - type: custom:apexcharts-card
+      header:
+        show: true
+        title: Börsenpreis vs. Stromgestehungskosten des Mixes (ct/kWh) – aktuelle Woche
+        show_states: false
+      graph_span: 7d
+      span:
+        start: isoWeek
+      now:
+        show: true
+        label: jetzt
+      update_interval: 15min
+      yaxis:
+        - decimals: 0
+      apex_config:
+        chart: {height: 340}
+        legend: {position: bottom}
+        tooltip: {shared: true}
+        yaxis: {title: {text: 'ct/kWh'}}
+      all_series_config:
+        type: line
+        stroke_width: 2
+        extend_to: false
+        unit: ct/kWh
+        float_precision: 1
+      series:
+        - entity: sensor.energy_charts_day_ahead
+          name: Day-Ahead-Börsenpreis
+          color: '#6a4c93'
+          data_generator: |
+            const a = entity.attributes;
+            return a.unix_seconds.map((t, i) => [t * 1000, a.price[i]]).filter(d => d[1] !== null).map(d => [d[0], d[1] / 10]);
+        - entity: sensor.energy_charts_public_power
+          name: LCOE Mix (Ansatz)
+          color: '#2e8b57'
+          stroke_width: 3
+          data_generator: |
+            // Mixgewichtete LCOE: Summe(P_i * LCOE_i) / Summe(P_i), nur Kategorien mit Wert in lcoe.csv
+            const par = hass.states['sensor.lcoe_parameter'];
+            if (!par || !par.attributes.lcoe) return [];
+            const L = par.attributes.lcoe, a = entity.attributes;
+            return a.unix_seconds.map((t, i) => {
+              let w = 0, s = 0;
+              a.production_types.forEach(p => {
+                const c = L[p.name], v = p.data[i];
+                if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; }
+              });
+              return [t * 1000, s > 0 ? w / s : null];
+            }).filter(d => d[1] !== null);
+        - entity: sensor.energy_charts_public_power
+          name: LCOE Mix (Minimum)
+          color: '#9cc9a5'
+          stroke_width: 1
+          stroke_dash: 4
+          data_generator: |
+            // Mixgewichtete LCOE: Summe(P_i * LCOE_i) / Summe(P_i), nur Kategorien mit Wert in lcoe.csv
+            const par = hass.states['sensor.lcoe_parameter'];
+            if (!par || !par.attributes.lcoe_min) return [];
+            const L = par.attributes.lcoe_min, a = entity.attributes;
+            return a.unix_seconds.map((t, i) => {
+              let w = 0, s = 0;
+              a.production_types.forEach(p => {
+                const c = L[p.name], v = p.data[i];
+                if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; }
+              });
+              return [t * 1000, s > 0 ? w / s : null];
+            }).filter(d => d[1] !== null);
+        - entity: sensor.energy_charts_public_power
+          name: LCOE Mix (Maximum)
+          color: '#1f5e3a'
+          stroke_width: 1
+          stroke_dash: 4
+          data_generator: |
+            // Mixgewichtete LCOE: Summe(P_i * LCOE_i) / Summe(P_i), nur Kategorien mit Wert in lcoe.csv
+            const par = hass.states['sensor.lcoe_parameter'];
+            if (!par || !par.attributes.lcoe_max) return [];
+            const L = par.attributes.lcoe_max, a = entity.attributes;
+            return a.unix_seconds.map((t, i) => {
+              let w = 0, s = 0;
+              a.production_types.forEach(p => {
+                const c = L[p.name], v = p.data[i];
+                if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; }
+              });
+              return [t * 1000, s > 0 ? w / s : null];
+            }).filter(d => d[1] !== null);
 
     - type: custom:apexcharts-card
       header:
