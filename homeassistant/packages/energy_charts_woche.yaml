@@ -1,0 +1,21 @@
+# Energy-Charts: Öffentliche Nettoerzeugung der Vortage (für die 5-Tage-Ansicht)
+#
+# Warum ein zweiter Sensor? Eine einzige große Abfrage über mehrere Tage lief bei der API in Timeouts.
+# Deshalb:
+#   sensor.energy_charts_public_power        gestern + heute, alle 15 min (energy_charts.yaml)
+#   sensor.energy_charts_public_power_woche  vor 4 Tagen bis vorgestern, nur alle 6 Stunden (diese Datei)
+# Das Dashboard setzt beide Zeitreihen zusammen. Fällt dieser Sensor aus, zeigt das
+# Diagramm trotzdem gestern + heute.
+
+rest:
+  - resource_template: >-
+      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=4)).strftime('%Y-%m-%d') }}&end={{ (now() - timedelta(days=2)).strftime('%Y-%m-%d') }}
+    scan_interval: 21600   # 6 Stunden – vergangene Tage ändern sich kaum, schont das Rate Limit
+    timeout: 60
+    sensor:
+      - name: Energy Charts Public Power Woche
+        unique_id: energy_charts_public_power_woche
+        value_template: "{{ value_json.unix_seconds | count }}"
+        json_attributes:
+          - unix_seconds
+          - production_types

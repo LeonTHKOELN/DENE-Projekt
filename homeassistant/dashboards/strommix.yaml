@@ -4,7 +4,7 @@
 #
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-#   2. Erzeugung nach Quelle, letzte 36 h (GW), Last als Linie
+#   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
 #   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #   4. Börsenpreis vs. Stromgestehungskosten, gestern bis morgen
 #
@@ -93,9 +93,9 @@ views:
       grid_options: *id001
       header:
         show: true
-        title: Erzeugung nach Quelle – letzte 36 Stunden (GW)
+        title: Erzeugung nach Quelle – letzte 5 Tage (GW)
         show_states: false
-      graph_span: 36h
+      graph_span: 5d
       update_interval: 15min
       yaxis:
       - min: 0
@@ -134,9 +134,10 @@ views:
         stroke_width: 2
         data_generator: |
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), p = a.production_types.find(q => q.name === 'Load');
           if (!p) return [];
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Solar
@@ -144,11 +145,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..14 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 14;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 14;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Wind onshore
@@ -156,11 +158,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..13 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 13;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 13;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Wind offshore
@@ -168,11 +171,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..12 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 12;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 12;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Müll
@@ -180,11 +184,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..11 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 11;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 11;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Andere
@@ -192,11 +197,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..10 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 10;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 10;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Pumpspeicher
@@ -204,11 +210,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..9 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 9;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 9;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Speicherwasser
@@ -216,11 +223,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..8 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 8;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 8;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Geothermie
@@ -228,11 +236,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..7 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 7;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 7;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Erdgas
@@ -240,11 +249,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..6 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 6;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 6;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Kohlegas
@@ -252,11 +262,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..5 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 5;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 5;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Öl
@@ -264,11 +275,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..4 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 4;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 4;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Steinkohle
@@ -276,11 +288,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..3 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 3;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 3;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Braunkohle
@@ -288,11 +301,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..2 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 2;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 2;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Biomasse
@@ -300,11 +314,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..1 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 1;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 1;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
       - entity: sensor.energy_charts_public_power
         name: Laufwasser
@@ -312,11 +327,12 @@ views:
         data_generator: |
           // kumulierte Summe der Schichten 0..0 von unten (Flächen wirken gestapelt), 15-min-Werte
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 0;
+          const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); return { name: p.name, data: hd.concat(p.data) }; }) }; };
+          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 0;
           const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
           const named = LAYERS.slice(0, K + 1).flat();
           const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-          const from = Date.now() / 1000 - 37 * 3600;
+          const from = Date.now() / 1000 - (5 * 24 + 1) * 3600;
           return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
     - type: markdown
       grid_options: *id001

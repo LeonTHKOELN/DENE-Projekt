@@ -33,24 +33,34 @@ NAMED = json.dumps([k for l in layers for k in l[1]])
 
 # 15-Minuten-Auflösung wie bei Energy-Charts (keine Mittelung); nur Lücken (null) werden entfernt
 HOURLY = "const clean = (pts) => pts.filter(([t, v]) => v !== null);"
+# Setzt Vortage (sensor.energy_charts_public_power_woche) und gestern+heute zu einer Zeitreihe zusammen
+MERGE = ("const mergeWeek = (a) => { const h = (hass.states['sensor.energy_charts_public_power_woche'] || {}).attributes; "
+         "if (!h || !h.unix_seconds || !h.production_types) return a; const first = a.unix_seconds[0]; "
+         "let cut = h.unix_seconds.findIndex(t => t >= first); if (cut < 0) cut = h.unix_seconds.length; "
+         "return { unix_seconds: h.unix_seconds.slice(0, cut).concat(a.unix_seconds), production_types: a.production_types.map(p => { "
+         "const hp = h.production_types.find(q => q.name === p.name); const hd = hp ? hp.data.slice(0, cut) : new Array(cut).fill(null); "
+         "return { name: p.name, data: hd.concat(p.data) }; }) }; };")
+DAYS = 5   # Anzeigezeitraum Erzeugungs-Chart in Tagen (Vortage aus energy_charts_woche.yaml)
 
 def gen_layer(K):
     return L(f"""
         // kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), 15-min-Werte
         {HOURLY}
-        const a = entity.attributes, LAYERS = {LAYERS}, K = {K};
+        {MERGE}
+        const a = mergeWeek(entity.attributes), LAYERS = {LAYERS}, K = {K};
         const gen = a.production_types.filter(q => {FILTER});
         const named = LAYERS.slice(0, K + 1).flat();
         const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-        const from = Date.now() / 1000 - 37 * 3600;
+        const from = Date.now() / 1000 - ({DAYS} * 24 + 1) * 3600;
         return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
     """)
 
 LOAD = L(f"""
     {HOURLY}
-    const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
+    {MERGE}
+    const a = mergeWeek(entity.attributes), p = a.production_types.find(q => q.name === 'Load');
     if (!p) return [];
-    const from = Date.now() / 1000 - 37 * 3600;
+    const from = Date.now() / 1000 - ({DAYS} * 24 + 1) * 3600;
     return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
 """)
 
@@ -216,8 +226,8 @@ dash = {"title": "Strommix", "views": [{
             {"type": "grid", "columns": 4, "square": False, "grid_options": full, "cards": kpis}]},
         {"type": "grid", "column_span": 2, "cards": [
             {"type": "custom:apexcharts-card", "grid_options": full,
-             "header": {"show": True, "title": "Erzeugung nach Quelle – letzte 36 Stunden (GW)", "show_states": False},
-             "graph_span": "36h", "update_interval": "15min",
+             "header": {"show": True, "title": "Erzeugung nach Quelle – letzte 5 Tage (GW)", "show_states": False},
+             "graph_span": "5d", "update_interval": "15min",
              "yaxis": [{"min": 0, "decimals": 0}],
              "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"},
                              "tooltip": {"shared": True, "y": {"formatter": TOOLTIP}}},
@@ -261,7 +271,7 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
-#   2. Erzeugung nach Quelle, letzte 36 h (GW), Last als Linie
+#   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
 #   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #   4. Börsenpreis vs. Stromgestehungskosten, gestern bis morgen
 #

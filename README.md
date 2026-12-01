@@ -9,7 +9,7 @@ Dashboard „Strommix“ in Home Assistant, Daten live über die Energy-Charts A
 Alle 15 Erzeugungsarten der API werden einzeln dargestellt (keine Sammelkategorien), in allen Karten mit derselben Farbe.
 
 1. **KPI-Kacheln** – Stromgestehungskosten (LCOE) des aktuellen Mixes, Börsenpreis, Differenz, Anteil Erneuerbare (mit Prüfwert „Renewable share of generation“ von Energy-Charts)
-2. **Erzeugung nach Quelle** – letzte 36 Stunden, Erneuerbare unten, Fossile oben, Last als Linie
+2. **Erzeugung nach Quelle** – letzte 5 Tage in 15-min-Auflösung, Reihenfolge und Farben wie energy-charts.info, Erneuerbare unten, Fossile oben, Last als Linie
 3. **Strommix jetzt** (Kreisdiagramm, gruppierte Legende) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
 4. **Börsenpreis vs. Stromgestehungskosten** – Day-Ahead-Preis gegen mixgewichtete LCOE mit Min–Max-Band, gestern bis morgen
 
@@ -25,6 +25,7 @@ Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm
 | Datei | Inhalt |
 |---|---|
 | `homeassistant/packages/energy_charts.yaml` | REST-Sensor Stromerzeugung (`/public_power`) |
+| `homeassistant/packages/energy_charts_woche.yaml` | REST-Sensor Erzeugung der Vortage (alle 6 h; kleine Einzelabfragen statt einer großen wegen API-Timeouts) |
 | `homeassistant/packages/day_ahead.yaml` | REST-Sensor Day-Ahead-Preis (`/price`) |
 | `homeassistant/packages/lcoe.yaml` | Sensor, der `parameter/lcoe.csv` einliest |
 | `homeassistant/scripts/read_lcoe.py` | Liest die CSV (Excel-Format) und gibt JSON aus |
@@ -73,6 +74,7 @@ recorder:
   exclude:
     entities:
       - sensor.energy_charts_public_power
+      - sensor.energy_charts_public_power_woche
       - sensor.energy_charts_day_ahead
       - sensor.lcoe_parameter
       - sensor.lcoe_mix_aktuell
