@@ -1,20 +1,33 @@
 # Energy-Charts: Öffentliche Nettoerzeugung der Vortage (für die 5-Tage-Ansicht)
 #
-# Warum ein zweiter Sensor? Eine einzige große Abfrage über mehrere Tage lief bei der API in Timeouts.
-# Deshalb:
-#   sensor.energy_charts_public_power        gestern + heute, alle 15 min (energy_charts.yaml)
-#   sensor.energy_charts_public_power_woche  vor 4 Tagen bis vorgestern, nur alle 6 Stunden (diese Datei)
-# Das Dashboard setzt beide Zeitreihen zusammen. Fällt dieser Sensor aus, zeigt das
-# Diagramm trotzdem gestern + heute.
+# Warum zusätzliche Sensoren? Abfragen über 3 Tage und mehr liefen bei der API in Timeouts,
+# Abfragen über 1–2 Tage nicht. Deshalb wird der Zeitraum in kleine Stücke geteilt:
+#   sensor.energy_charts_public_power_woche   vor 4 Tagen bis vor 3 Tagen  (2 Tage, alle 6 h)
+#   sensor.energy_charts_public_power_vortag  vorgestern                   (1 Tag,  alle 6 h)
+#   sensor.energy_charts_public_power         gestern + heute              (alle 15 min, energy_charts.yaml)
+# Das Dashboard setzt die Stücke zusammen. Fehlt ein Stück, bleibt dort eine Lücke,
+# der Rest wird trotzdem angezeigt. Vergangene Tage ändern sich kaum -> seltener Abruf schont das Rate Limit.
 
 rest:
   - resource_template: >-
-      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=4)).strftime('%Y-%m-%d') }}&end={{ (now() - timedelta(days=2)).strftime('%Y-%m-%d') }}
-    scan_interval: 21600   # 6 Stunden – vergangene Tage ändern sich kaum, schont das Rate Limit
+      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=4)).strftime('%Y-%m-%d') }}&end={{ (now() - timedelta(days=3)).strftime('%Y-%m-%d') }}
+    scan_interval: 21600   # 6 Stunden
     timeout: 60
     sensor:
       - name: Energy Charts Public Power Woche
         unique_id: energy_charts_public_power_woche
+        value_template: "{{ value_json.unix_seconds | count }}"
+        json_attributes:
+          - unix_seconds
+          - production_types
+
+  - resource_template: >-
+      https://api.energy-charts.info/public_power?country=de&start={{ (now() - timedelta(days=2)).strftime('%Y-%m-%d') }}&end={{ (now() - timedelta(days=2)).strftime('%Y-%m-%d') }}
+    scan_interval: 21600   # 6 Stunden
+    timeout: 60
+    sensor:
+      - name: Energy Charts Public Power Vortag
+        unique_id: energy_charts_public_power_vortag
         value_template: "{{ value_json.unix_seconds | count }}"
         json_attributes:
           - unix_seconds

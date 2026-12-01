@@ -1,5 +1,5 @@
 ﻿energy_charts_name;kategorie;lcoe_min_ct_kwh;lcoe_max_ct_kwh;lcoe_ansatz_ct_kwh;quelle;anmerkung
-Solar;Solar (Photovoltaik);4,10;14,40;9,25;Fraunhofer ISE 2024, S. 3/21;Spanne PV-Freifläche (4,1) bis PV-Dach klein (14,4), Energy-Charts unterscheidet nicht nach Anlagengröße
+Solar;Solar;4,10;14,40;9,25;Fraunhofer ISE 2024, S. 3/21;Spanne PV-Freifläche (4,1) bis PV-Dach klein (14,4), Energy-Charts unterscheidet nicht nach Anlagengröße
 Wind onshore;Wind onshore;4,30;9,20;6,75;Fraunhofer ISE 2024, S. 3/24;
 Wind offshore;Wind offshore;5,50;10,30;7,90;Fraunhofer ISE 2024, S. 3/19;
 Biomass;Biomasse;11,50;32,50;22,00;Fraunhofer ISE 2024, S. 3/19;Spanne feste Biomasse (11,5-23,5) und Biogas (20,2-32,5) zusammengefasst
