@@ -186,7 +186,7 @@ donut_legend = L(f"""
     | **{{{{ g }}}}** | **{{{{ '%.1f' | format(anteil) {F} }}}} %** |
     |:--|--:|
     {{% for q in d.quellen if q.gruppe == g -%}}
-    | <font color="{{{{ q.farbe }}}}">■</font> {{{{ q.name }}}} |
+    | <font color="{{{{ q.farbe }}}}">■</font> {{{{ q.name }}}} | {{{{ '%.1f' | format(q.anteil) {F} }}}} % |
     {{% endfor %}}
 
     {{% endfor %}}

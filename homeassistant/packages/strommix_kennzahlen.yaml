@@ -64,7 +64,7 @@ template:
               {% set ns2.rows = ns2.rows + [dict(r, beitrag=b)] %}{% endfor %}
             {{ {'stand': ts[ns.i] | timestamp_custom('%d.%m.%Y %H:%M') if ns.i >= 0 else '–',
                 'gesamt_gw': (ns.tot / 1000) | round(1),
-                'ee_anteil_api': (share_api[0].data[ns.i] | round(1)) if share_api and ns.i >= 0 and share_api[0].data[ns.i] is not none else none,
+                'ee_anteil_api': (share_api[0].data | reject('none') | list | last | round(1)) if share_api and (share_api[0].data | reject('none') | list) else none,
                 'ee_anteil': (ns.ee / ns.tot * 100) | round(1) if ns.tot > 0 else 0,
                 'fossil_anteil': (ns.fo / ns.tot * 100) | round(1) if ns.tot > 0 else 0,
                 'sonstige_anteil': ((ns.tot - ns.ee - ns.fo) / ns.tot * 100) | round(1) if ns.tot > 0 else 0,
