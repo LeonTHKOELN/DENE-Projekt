@@ -6,7 +6,7 @@
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
 #   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
 #   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
-#   4. Börsenpreis vs. Stromgestehungskosten, gestern bis morgen
+#   4. Börsenpreis vs. Stromgestehungskosten – gleiche Zeitachse wie die Erzeugung (vor 4 Tagen bis morgen)
 #
 # Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
 # Voraussetzung: apexcharts-card (Marketplace)
@@ -95,7 +95,13 @@ views:
         show: true
         title: Erzeugung nach Quelle – letzte 5 Tage (GW)
         show_states: false
-      graph_span: 5d
+      graph_span: 6d
+      span: &id002
+        start: day
+        offset: -4d
+      now:
+        show: true
+        label: jetzt
       update_interval: 15min
       yaxis:
       - min: 0
@@ -566,12 +572,10 @@ views:
       grid_options: *id001
       header:
         show: true
-        title: Börsenpreis vs. Stromgestehungskosten – gestern bis morgen (ct/kWh)
+        title: Börsenpreis vs. Stromgestehungskosten – letzte 5 Tage + morgen (ct/kWh)
         show_states: false
-      graph_span: 3d
-      span:
-        end: day
-        offset: +1d
+      graph_span: 6d
+      span: *id002
       now:
         show: true
         label: jetzt
@@ -581,7 +585,7 @@ views:
         decimals: 0
       apex_config:
         chart:
-          height: 320
+          height: 340
           animations:
             enabled: false
         legend:
@@ -605,7 +609,8 @@ views:
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
           const par = hass.states['sensor.lcoe_parameter'];
           if (!par || !par.attributes.lcoe_max) return [];
-          const L = par.attributes.lcoe_max, a = entity.attributes;
+          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
+          const L = par.attributes.lcoe_max, a = mergeWeek(entity.attributes);
           return clean(a.unix_seconds.map((t, i) => {
             let w = 0, s = 0;
             a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
@@ -621,7 +626,8 @@ views:
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
           const par = hass.states['sensor.lcoe_parameter'];
           if (!par || !par.attributes.lcoe_min) return [];
-          const L = par.attributes.lcoe_min, a = entity.attributes;
+          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
+          const L = par.attributes.lcoe_min, a = mergeWeek(entity.attributes);
           return clean(a.unix_seconds.map((t, i) => {
             let w = 0, s = 0;
             a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
@@ -636,7 +642,8 @@ views:
           const clean = (pts) => pts.filter(([t, v]) => v !== null);
           const par = hass.states['sensor.lcoe_parameter'];
           if (!par || !par.attributes.lcoe) return [];
-          const L = par.attributes.lcoe, a = entity.attributes;
+          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
+          const L = par.attributes.lcoe, a = mergeWeek(entity.attributes);
           return clean(a.unix_seconds.map((t, i) => {
             let w = 0, s = 0;
             a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });

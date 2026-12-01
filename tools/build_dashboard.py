@@ -43,6 +43,8 @@ MERGE = ("const mergeWeek = (a) => { "
          "const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); "
          "h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); "
          "return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };")
+SPAN = {"start": "day", "offset": "-4d"}   # gemeinsame Zeitachse für Erzeugung und Preis: vor 4 Tagen 0:00 …
+GRAPH_SPAN = "6d"                          # … bis morgen 24:00 (5 Tage + Day-Ahead morgen)
 DAYS = 5   # Anzeigezeitraum Erzeugungs-Chart in Tagen (Vortage aus energy_charts_woche.yaml)
 
 def gen_layer(K):
@@ -96,7 +98,8 @@ def lcoe_gen(key):
         {HOURLY}
         const par = hass.states['sensor.lcoe_parameter'];
         if (!par || !par.attributes.{key}) return [];
-        const L = par.attributes.{key}, a = entity.attributes;
+        {MERGE}
+        const L = par.attributes.{key}, a = mergeWeek(entity.attributes);
         return clean(a.unix_seconds.map((t, i) => {{
           let w = 0, s = 0;
           a.production_types.forEach(p => {{ const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) {{ w += v * c; s += v; }} }});
@@ -230,7 +233,7 @@ dash = {"title": "Strommix", "views": [{
         {"type": "grid", "column_span": 2, "cards": [
             {"type": "custom:apexcharts-card", "grid_options": full,
              "header": {"show": True, "title": "Erzeugung nach Quelle – letzte 5 Tage (GW)", "show_states": False},
-             "graph_span": "5d", "update_interval": "15min",
+             "graph_span": GRAPH_SPAN, "span": SPAN, "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
              "yaxis": [{"min": 0, "decimals": 0}],
              "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"},
                              "tooltip": {"shared": True, "y": {"formatter": TOOLTIP}}},
@@ -252,11 +255,11 @@ dash = {"title": "Strommix", "views": [{
             {"type": "markdown", "grid_options": full, "title": "Was kostet der aktuelle Mix?", "content": kosten}]},
         {"type": "grid", "column_span": 2, "cards": [
             {"type": "custom:apexcharts-card", "grid_options": full,
-             "header": {"show": True, "title": "Börsenpreis vs. Stromgestehungskosten – gestern bis morgen (ct/kWh)", "show_states": False},
-             "graph_span": "3d", "span": {"end": "day", "offset": "+1d"},
+             "header": {"show": True, "title": "Börsenpreis vs. Stromgestehungskosten – letzte 5 Tage + morgen (ct/kWh)", "show_states": False},
+             "graph_span": GRAPH_SPAN, "span": SPAN,
              "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
              "yaxis": [{"min": 0, "decimals": 0}],
-             "apex_config": {"chart": {"height": 320, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"}, "tooltip": {"shared": True}},
+             "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"}, "tooltip": {"shared": True}},
              "all_series_config": {"extend_to": False, "unit": "ct/kWh", "float_precision": 1},
              "series": [
                  {"entity": pp, "name": "LCOE Max", "type": "area", "color": "#D3EBDD", "opacity": 1, "stroke_width": 0, "data_generator": lcoe_gen("lcoe_max")},
@@ -276,7 +279,7 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare
 #   2. Erzeugung nach Quelle, letzte 5 Tage (GW), Last als Linie (zusammengesetzt aus zwei Sensoren)
 #   3. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
-#   4. Börsenpreis vs. Stromgestehungskosten, gestern bis morgen
+#   4. Börsenpreis vs. Stromgestehungskosten – gleiche Zeitachse wie die Erzeugung (vor 4 Tagen bis morgen)
 #
 # Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
 # Voraussetzung: apexcharts-card (Marketplace)
