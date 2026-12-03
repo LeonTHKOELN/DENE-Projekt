@@ -3,7 +3,7 @@
 | Datei | Aufgabe | Aufruf |
 |:--|:--|:--|
 | `dashboard_strommix.py` | erzeugt `homeassistant/dashboards/strommix.yaml`; Farben und Reihenfolge kommen aus `src/dene/kategorien.py` | `python3 tools/dashboard_strommix.py` |
-| `lcoe/excel_to_csv.py` | prüft `excel/lcoe_parameter.xlsx` und schreibt `daten/parameter/lcoe.csv`; läuft automatisch als GitHub-Aktion | `python3 tools/lcoe/excel_to_csv.py` |
+| `lcoe/excel_to_csv.py` | liest das Blatt `LCOE_EnergyCharts` aus `excel/Daten-Logbuch.xlsx`, prüft die Werte und schreibt `daten/parameter/lcoe.csv`; läuft automatisch als GitHub-Aktion | `python3 tools/lcoe/excel_to_csv.py` |
 | `lcoe/test_excel_to_csv.py` | Test der Umwandlung | `pytest -q` |
 | `test_dashboard_strommix.py` | führt alle Diagramm-Funktionen des Dashboards mit Python-Ausgaben aus (braucht Node.js) | `pytest -q` |
 

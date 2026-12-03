@@ -1,6 +1,6 @@
 """Stromgestehungskosten (LCOE): Parameter lesen und LCOE eines Strommixes berechnen.
 
-Parameter: daten/parameter/lcoe.csv (automatisch erzeugt aus excel/lcoe_parameter.xlsx).
+Parameter: daten/parameter/lcoe.csv (automatisch erzeugt aus excel/Daten-Logbuch.xlsx).
 
 LCOE des Mixes zu einem Zeitpunkt (Methodik: daten/parameter/README.md):
 
@@ -8,6 +8,9 @@ LCOE des Mixes zu einem Zeitpunkt (Methodik: daten/parameter/README.md):
 
 Min/Max analog mit den Min- bzw. Max-Werten; fehlt für eine Art nur Min oder Max,
 wird dort der Ansatzwert verwendet (sonst würden Min und Max über verschiedene Mengen gewichtet).
+
+Arten mit "im Mix = nein" (z. B. Pumpspeicher: Doppelzählung) haben einen Wert zur Information,
+gehen aber nicht in den LCOE des Mixes ein.
 """
 from __future__ import annotations
 
@@ -25,7 +28,12 @@ class LcoeParameter:
     minimum: dict[str, float] = field(default_factory=dict)
     maximum: dict[str, float] = field(default_factory=dict)
     namen: dict[str, str] = field(default_factory=dict)   # deutsche Bezeichnung aus Spalte 'kategorie'
+    nicht_im_mix: set[str] = field(default_factory=set)   # Spalte im_mix = nein
     fehler: list[str] = field(default_factory=list)       # nicht lesbare Zeilen
+
+    def im_mix(self, key: str) -> bool:
+        """True, wenn die Art einen Ansatzwert hat und in den LCOE des Mixes eingeht."""
+        return key in self.ansatz and key not in self.nicht_im_mix
 
     def min_wert(self, key: str) -> float | None:
         return self.minimum.get(key, self.ansatz.get(key))
@@ -61,6 +69,8 @@ def parameter_lesen(pfad: Path = STANDARD_CSV) -> LcoeParameter:
         if not key:
             continue
         p.namen[key] = (row.get("kategorie") or key).strip()
+        if (row.get("im_mix") or "ja").strip().lower() == "nein":
+            p.nicht_im_mix.add(key)
         try:
             ansatz = _zahl(row.get("lcoe_ansatz_ct_kwh"))
             lo = _zahl(row.get("lcoe_min_ct_kwh"))
@@ -93,7 +103,7 @@ def lcoe_mix(leistung_mw: dict[str, float | None], param: LcoeParameter) -> dict
     """
     s = w = wmin = wmax = 0.0
     for key, mw in leistung_mw.items():
-        if mw is None or mw <= 0 or key not in param.ansatz:
+        if mw is None or mw <= 0 or not param.im_mix(key):
             continue
         s += mw
         w += mw * param.ansatz[key]

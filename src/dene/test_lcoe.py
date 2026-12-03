@@ -48,3 +48,11 @@ def test_lcoe_mix_von_hand_nachgerechnet():
 
 def test_lcoe_mix_ohne_erzeugung():
     assert lcoe_mix({}, LcoeParameter(ansatz={"A": 1}))["lcoe_mix"] is None
+
+
+def test_nicht_im_mix_wird_nicht_gewichtet(tmp_path: Path):
+    f = tmp_path / "lcoe.csv"
+    f.write_text("energy_charts_name;lcoe_ansatz_ct_kwh;im_mix\nA;10;ja\nPump;22;nein\n", encoding="utf-8")
+    p = parameter_lesen(f)
+    assert p.ansatz == {"A": 10, "Pump": 22} and not p.im_mix("Pump")
+    assert lcoe_mix({"A": 1000, "Pump": 1000}, p)["lcoe_mix"] == 10

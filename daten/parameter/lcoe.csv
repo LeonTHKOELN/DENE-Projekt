@@ -1,16 +1,16 @@
-﻿energy_charts_name;kategorie;lcoe_min_ct_kwh;lcoe_max_ct_kwh;lcoe_ansatz_ct_kwh;quelle;anmerkung
-Solar;Solar;4,10;14,40;9,25;Fraunhofer ISE 2024, S. 3/21;Spanne PV-Freifläche (4,1) bis PV-Dach klein (14,4), Energy-Charts unterscheidet nicht nach Anlagengröße
-Wind onshore;Wind onshore;4,30;9,20;6,75;Fraunhofer ISE 2024, S. 3/24;
-Wind offshore;Wind offshore;5,50;10,30;7,90;Fraunhofer ISE 2024, S. 3/19;
-Biomass;Biomasse;11,50;32,50;22,00;Fraunhofer ISE 2024, S. 3/19;Spanne feste Biomasse (11,5-23,5) und Biogas (20,2-32,5) zusammengefasst
-Fossil brown coal / lignite;Braunkohle;15,10;25,70;20,40;Fraunhofer ISE 2024, S. 3/19;
-Fossil hard coal;Steinkohle;17,30;29,30;23,30;Fraunhofer ISE 2024, S. 3;
-Fossil gas;Erdgas;10,90;18,10;14,50;Fraunhofer ISE 2024, S. 3/19;Annahme: Gasflotte als GuD (Gasturbinen siehe Studie)
-Hydro Run-of-River;Laufwasser;;;;;nicht in der Studie - Wert ergänzen, sonst nicht gewichtet
-Hydro pumped storage;Pumpspeicher;;;;;Speicher, keine Primärerzeugung - bewusst leer
-Fossil oil;Öl;;;;;nicht in der Studie
-Waste;Müll;;;;;nicht in der Studie
-Others;Andere;;;;;nicht in der Studie
-Geothermal;Geothermie;;;;;nicht in der Studie
-Hydro water reservoir;Speicherwasser;;;;;nicht in der Studie
-Fossil coal-derived gas;Kohlegas;;;;;nicht in der Studie
+﻿energy_charts_name;kategorie;lcoe_min_ct_kwh;lcoe_max_ct_kwh;lcoe_ansatz_ct_kwh;im_mix;quelle;anmerkung
+Hydro Run-of-River;Laufwasser;8,20;16,50;12,35;ja;Keuneke et al. (2023), BMWK, Tab. 5.20;Neubau 5–50 MW (wie Blatt Strommix), Inbetriebnahme 2023, nominal
+Biomass;Biomasse;15,85;28,00;21,93;ja;Kost et al. (2024), Fraunhofer ISE;Energy-Charts fasst Biogas und feste Biomasse zusammen → gewichtet mit Aufteilung Strommix!B31:B32
+Fossil brown coal / lignite;Braunkohle;15,10;25,70;20,40;ja;Kost et al. (2024), Fraunhofer ISE;Neubau (theoretisch, Kohleausstieg)
+Fossil hard coal;Steinkohle;17,30;29,30;23,30;ja;Kost et al. (2024), Fraunhofer ISE;Neubau (theoretisch, Kohleausstieg)
+Fossil oil;Öl;15,40;32,60;24,00;ja;Annahme, Werte: Kost et al. (2024), Fraunhofer ISE;Annahme: wie Erdgas-Gasturbine (Spitzenlast, wenige Volllaststunden) – keine eigene Quelle für Ölkraftwerke
+Fossil coal-derived gas;Kohlegas;17,30;29,30;23,30;ja;Annahme, Werte: Kost et al. (2024), Fraunhofer ISE;Annahme: wie Steinkohle (Gicht-/Kokereigas aus der Stahlerzeugung, Dampfkraftwerk) – keine eigene Quelle
+Fossil gas;Erdgas;11,35;19,55;15,45;ja;Kost et al. (2024), Fraunhofer ISE;GuD und Gasturbine gewichtet mit Aufteilung Strommix!B29:B30
+Geothermal;Geothermie;;;23,20;ja;Geothermie-Allianz Bayern (TUM): Potential der hydrothermalen Geothermie zur Stromerzeugung in Deutschland;nur Mittelwert der betrachteten Bestandsanlagen (23,2 ct/kWh), keine Spanne – Jahr und Seite vor Abgabe prüfen
+Hydro water reservoir;Speicherwasser;8,20;16,50;12,35;ja;Annahme, Werte: Keuneke et al. (2023), BMWK;Annahme: wie Laufwasser 5–50 MW (Wasserkraft mit natürlichem Zufluss) – keine eigene Quelle
+Hydro pumped storage;Pumpspeicher;22,00;22,00;22,00;nein;Sayer et al. (2024), Tab. 7;LCOS inkl. Ladestrom → nicht im Mix (Doppelzählung), wie Blatt Strommix, Wert nur zur Information
+Others;Andere;;;;nein;;Sammelkategorie (sonstige Energieträger) – kein LCOE bestimmbar, nicht im Mix (wie Blatt Strommix)
+Waste;Müll;11,50;23,50;17,50;nein;Annahme, Werte: Kost et al. (2024), Fraunhofer ISE;Annahme: Größenordnung wie feste Biomasse (Verbrennung + Dampfturbine), Strom ist Nebenprodukt der Entsorgung → nicht im Mix (wie Blatt Strommix)
+Wind offshore;Wind offshore;5,50;10,30;7,90;ja;Kost et al. (2024), Fraunhofer ISE;
+Wind onshore;Wind onshore;4,30;9,20;6,75;ja;Kost et al. (2024), Fraunhofer ISE;
+Solar;Solar;5,37;11,10;8,23;ja;Kost et al. (2024), Fraunhofer ISE;Energy-Charts unterscheidet nicht nach Anlagengröße → PV Dach klein/groß/Freifläche gewichtet mit Strommix!B26:B28

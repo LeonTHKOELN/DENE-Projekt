@@ -10,7 +10,7 @@ Lückenlose Dokumentation aller genutzten Daten (Anforderung AP1/AP2). Neue Eint
 | Q-02 | Day-Ahead-Börsenpreis DE-LU | Energy-Charts (Daten der Strombörse) | API `/price?bzn=DE-LU` | 15 min | EUR/MWh | je Gebotszone, Feld `license_info` der API | Preis-Chart, KPI, später AP6 |
 | Q-03 | Prognose Solar, Wind onshore/offshore, Last | Energy-Charts | API `/public_power_forecast` | 15 min | MW | CC BY 4.0 | Prognose im Erzeugungs-Chart |
 | Q-04 | Anteil Erneuerbare an der Erzeugung | Energy-Charts | API `/public_power` (Reihe „Renewable share of generation“) | 15 min | % | CC BY 4.0 | Prüfwert für den eigenen EE-Anteil |
-| Q-05 | LCOE je Technologie (Neuanlagen, 2024) | Kost, C. et al., Fraunhofer ISE (2024): *Stromgestehungskosten Erneuerbare Energien* | PDF | – | ct/kWh | – | LCOE-Stammdaten |
+| Q-05 | LCOE je Technologie (Neuanlagen) | Kost et al. (2024), Fraunhofer ISE; Keuneke et al. (2023), BMWK (Laufwasser); Sayer et al. (2024) (Pumpspeicher); Geothermie-Allianz Bayern/TUM (Geothermie) – vollständige Liste: Blatt `Quellen` in `excel/Daten-Logbuch.xlsx` | PDF | – | ct/kWh | – | LCOE je Erzeugungsart |
 | Q-06 | Abgrenzung erneuerbarer Stromerzeugung (Pumpspeicher, biogener Abfallanteil) | AG Energiebilanzen; Umweltbundesamt (AGEE-Stat) | PDF | – | – | – | Zuordnung der Quellen zu Erneuerbar/Fossil/Sonstige |
 
 API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
@@ -43,7 +43,7 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 | Datum | Eintrag |
 |:--|:--|
 | 03.12.2026 | Abruf und Berechnung nach Python verlagert (`src/dene/`), Zwischenspeicher `daten/roh/energy_charts/` |
-| 03.12.2026 | LCOE-Stammdaten in `excel/lcoe_parameter.xlsx`; CSV wird automatisch erzeugt und geprüft |
+| 03.12.2026 | LCOE für alle 15 Erzeugungsarten im Blatt `LCOE_EnergyCharts` der AP1-Excel (`excel/Daten-Logbuch.xlsx`), verknüpft mit `LCOE_ISE`/`Strommix`; CSV wird automatisch erzeugt und geprüft |
 | 03.12.2026 | Prognose-Sensoren (Q-03) ergänzt |
 | 03.12.2026 | Validierung gegen energy-charts.info (siehe oben); Dunkelflaute mit Day-Ahead-Preisen bis ca. 994 EUR/MWh (16:45 Uhr) als Fallbeispiel für Merit-Order |
 | 01.12.2026 | Vortage in zwei kleine Abfragen geteilt (Timeouts bei ≥ 3 Tagen) |

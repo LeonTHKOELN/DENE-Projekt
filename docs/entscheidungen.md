@@ -25,12 +25,15 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Grenzen:** LCOE gelten für **Neuanlagen**; der Bestand ist überwiegend abgeschrieben. Der Börsenpreis folgt den **Grenzkosten** (Merit-Order), LCOE sind **Vollkosten** – der Vergleich zeigt, ob Markterlöse die Vollkosten eines Neubaus mit diesem Mix decken würden, nicht „was Strom kostet“.
 - **Offen (AP1):** Eigene LCOE-Berechnung nach der Annuitätenmethode; Fraunhofer-Werte dann als Validierung.
 
-### E-06 Proxys und Ausschlüsse bei fehlenden LCOE (Vorschlag, offen)
-- Öl → Proxy Gasturbine (Spitzenlast, wenige Betriebsstunden)
-- Kohlegas → Proxy Steinkohle (Dampfkraftwerk, sehr hohe CO₂-Intensität; Khallaghi et al. 2022)
-- Pumpspeicher → Speicherkosten zweiteilig: Speicheraufschlag (LCOS ohne Ladestrom, z. B. Schmidt et al. 2019) + LCOE-Mix ÷ Wirkungsgrad – vermeidet Doppelzählung des Ladestroms
-- Müll, Andere → nicht gewichtet (Nebenprodukt der Entsorgung bzw. nicht definierte Sammelkategorie)
-- Wirkung der Proxy-Wahl auf den LCOE-Mix: Größenordnung Hundertstel ct/kWh (Sensitivität in AP7 zeigen)
+### E-06 LCOE für alle Erzeugungsarten: Stellvertreter und „nicht im Mix“ (03.12.2026)
+- **Kontext:** Für Öl, Kohlegas, Speicherwasser und Müll gibt es in unseren Quellen keine eigenen LCOE; Pumpspeicher (LCOS) enthält den Ladestrom.
+- **Entscheidung (Blatt `LCOE_EnergyCharts`):**
+  - Öl → Erdgas-Gasturbine (Spitzenlast, wenige Volllaststunden)
+  - Kohlegas → Steinkohle (Dampfkraftwerk, Gicht-/Kokereigas)
+  - Speicherwasser → Laufwasser 5–50 MW (natürlicher Zufluss)
+  - Geothermie → Mittelwert Bestandsanlagen 23,2 ct/kWh (Geothermie-Allianz Bayern/TUM), keine Spanne
+  - Pumpspeicher, Müll, Andere → **nicht im Mix** (Doppelzählung bzw. Nebenprodukt bzw. keine Grundlage), wie im Blatt Strommix (AP1)
+- **Folgen:** Die Stellvertreter sind als „Annahme“ gekennzeichnet; ihr Anteil an der Erzeugung ist klein (Öl, Kohlegas, Geothermie, Speicherwasser zusammen meist < 3 %), die Wirkung auf den LCOE-Mix daher gering – in AP7 als Sensitivität zeigen.
 
 ---
 
@@ -56,8 +59,9 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Entscheidung:** Abruf und alle Berechnungen in `src/dene/`; Home Assistant ruft `python3 -m dene.homeassistant` über `command_line`-Sensoren auf. Nur Standardbibliothek, damit es ohne Zusatzpakete in Home Assistant läuft.
 - **Folgen:** Berechnungen sind mit `pytest` geprüft; Streamlit und Auswertungen können dieselben Module nutzen. Die alten REST-Sensoren `sensor.energy_charts_*` und `sensor.lcoe_parameter` entfallen.
 
-### E-11 LCOE-Stammdaten in Excel, CSV als Schnittstelle
-- **Begründung:** Excel ist für das Team am einfachsten zu pflegen; Home Assistant liest CSV. Die GitHub-Aktion erzeugt die CSV und prüft die Werte – keine Abschreibfehler, Quelle ist Pflicht.
+### E-11 Projekt-Excel als einzige LCOE-Quelle, CSV als Schnittstelle
+- **Entscheidung:** Seit 03.12.2026 ist `excel/Daten-Logbuch.xlsx` (AP1-Excel) die einzige Stelle für LCOE-Werte; das Blatt `LCOE_EnergyCharts` verweist per Formel auf `LCOE_ISE` und `Strommix`.
+- **Begründung:** AP1-Bericht und Dashboard nutzen garantiert dieselben Werte. Die GitHub-Aktion liest nur dieses eine Blatt, prüft die Werte (Quelle ist Pflicht) und erzeugt die CSV – weitere Blätter stören nicht.
 
 ### E-12 Erzeugungsdaten mit ca. 2 h Verzug
 - **Kontext:** Energy-Charts veröffentlicht Ist-Werte verzögert.

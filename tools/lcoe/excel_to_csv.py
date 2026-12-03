@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Erzeugt daten/parameter/lcoe.csv aus der Excel-Stammdatei excel/lcoe_parameter.xlsx.
+"""Erzeugt daten/parameter/lcoe.csv aus dem Projekt-Excel excel/Daten-Logbuch.xlsx.
 
 Die Excel ist die einzige Stelle, an der LCOE-Werte gepflegt werden. Dieses Skript
-liest das Blatt "LCOE", prüft die Werte und schreibt die CSV, die Home Assistant
-und die Python-Module (src/dene/lcoe.py) einlesen.
+liest NUR das Blatt "LCOE_EnergyCharts" (weitere Blätter, z. B. Netzentgelte, stören nicht),
+prüft die Werte und schreibt die CSV, die die Python-Module (src/dene/lcoe.py) einlesen.
 
 Aufruf:
     python3 tools/lcoe/excel_to_csv.py [excel_datei] [csv_datei]
@@ -21,11 +21,11 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_XLSX = ROOT / "excel" / "lcoe_parameter.xlsx"
+DEFAULT_XLSX = ROOT / "excel" / "Daten-Logbuch.xlsx"
 DEFAULT_CSV = ROOT / "daten" / "parameter" / "lcoe.csv"
-SHEET = "LCOE"
+SHEET = "LCOE_EnergyCharts"
 COLUMNS = ["energy_charts_name", "kategorie", "lcoe_min_ct_kwh", "lcoe_max_ct_kwh",
-           "lcoe_ansatz_ct_kwh", "quelle", "anmerkung"]
+           "lcoe_ansatz_ct_kwh", "im_mix", "quelle", "anmerkung"]
 NUMERIC = {"lcoe_min_ct_kwh", "lcoe_max_ct_kwh", "lcoe_ansatz_ct_kwh"}
 
 
@@ -45,7 +45,10 @@ def _fmt(value: float | None) -> str:
 
 def read_excel(path: Path) -> tuple[list[dict], list[str]]:
     """Liest die Excel und gibt (Zeilen, Fehlerliste) zurück."""
-    values = load_workbook(path, data_only=True)[SHEET]   # berechnete Werte
+    wb_values = load_workbook(path, data_only=True)        # berechnete Werte
+    if SHEET not in wb_values.sheetnames:
+        return [], [f"Blatt '{SHEET}' fehlt in {Path(path).name} (vorhanden: {', '.join(wb_values.sheetnames)})"]
+    values = wb_values[SHEET]
     formulas = load_workbook(path)[SHEET]                  # um nicht berechnete Formeln zu erkennen
 
     # Kopfzeile mit den technischen Spaltennamen suchen
@@ -89,6 +92,15 @@ def read_excel(path: Path) -> tuple[list[dict], list[str]]:
         if rec["lcoe_ansatz_ct_kwh"] is None and isinstance(f_cell, str) and f_cell.startswith("="):
             if rec["lcoe_min_ct_kwh"] is not None and rec["lcoe_max_ct_kwh"] is not None:
                 rec["lcoe_ansatz_ct_kwh"] = (rec["lcoe_min_ct_kwh"] + rec["lcoe_max_ct_kwh"]) / 2
+        # im Mix: nur "ja" oder "nein" (leer = ja)
+        rec["im_mix"] = (rec["im_mix"] or "ja").lower()
+        if rec["im_mix"] not in ("ja", "nein"):
+            errors.append(f"Zeile {r} ({name}): 'im Mix' muss ja oder nein sein, nicht {rec['im_mix']!r}")
+        # Formel, deren Wert Excel nicht gespeichert hat (z. B. Verweis auf anderes Blatt)
+        for key in ("lcoe_min_ct_kwh", "lcoe_max_ct_kwh"):
+            f = formulas.cell(r, col[key]).value
+            if rec[key] is None and isinstance(f, str) and f.startswith("="):
+                errors.append(f"Zeile {r} ({name}): '{key}' ist eine Formel ohne berechneten Wert – Datei einmal in Excel öffnen und speichern")
         # Plausibilitätsprüfungen
         lo, mid, hi = rec["lcoe_min_ct_kwh"], rec["lcoe_ansatz_ct_kwh"], rec["lcoe_max_ct_kwh"]
         for key in NUMERIC:

@@ -40,7 +40,7 @@ Dashboard **„Strommix“** in Home Assistant:
 ```mermaid
 flowchart LR
     API["Energy-Charts API<br/>(Fraunhofer ISE)"]
-    XLSX["excel/lcoe_parameter.xlsx<br/>(von uns gepflegt)"]
+    XLSX["excel/Daten-Logbuch.xlsx<br/>(von uns gepflegt)"]
     XLSX -->|GitHub-Aktion prüft| CSV["daten/parameter/lcoe.csv"]
     subgraph PY["Python – rechnet (src/dene/)"]
         ABR["Abruf + Zwischenspeicher"]
@@ -87,7 +87,7 @@ Ordner werden erst angelegt, wenn etwas hineinkommt. Dafür ist festgelegt, wohi
 
 | Ich will … | Datei |
 |:--|:--|
-| LCOE-Werte ändern | `excel/lcoe_parameter.xlsx` |
+| LCOE-Werte ändern | `excel/Daten-Logbuch.xlsx`, Blatt `LCOE_ISE` (Annahmen auch in `Strommix` / `LCOE_EnergyCharts`) |
 | etwas berechnen / ein Modell programmieren | `src/dene/<modul>.py` + `test_<modul>.py` daneben |
 | eine Grafik für den Bericht erzeugen | `auswertungen/apN/` |
 | einen Sensor ändern | `homeassistant/packages/` (nur Anzeige – gerechnet wird in `src/dene/`) |
@@ -121,7 +121,7 @@ Die Liste der Dashboards liegt damit im Repo – neue Dashboards kommen per `git
 
 **Aktualisieren:** `cd /config/dene && git pull`, danach „Alle YAML-Konfigurationen neu laden“.
 
-**LCOE-Werte ändern:** `excel/lcoe_parameter.xlsx` herunterladen → bearbeiten → hochladen. Die CSV entsteht automatisch. Siehe [daten/parameter/README.md](daten/parameter/README.md).
+**LCOE-Werte ändern:** `excel/Daten-Logbuch.xlsx` herunterladen → bearbeiten → hochladen. Die CSV entsteht automatisch. Siehe [daten/parameter/README.md](daten/parameter/README.md).
 
 **Lokal testen:**
 

@@ -27,10 +27,11 @@ def test_invalid_values_are_rejected(tmp_path):
     xlsx = tmp_path / "lcoe.xlsx"
     shutil.copy(excel_to_csv.DEFAULT_XLSX, xlsx)
     wb = load_workbook(xlsx)
-    ws = wb["LCOE"]
+    ws = wb[excel_to_csv.SHEET]
     for r in range(1, ws.max_row + 1):
         if ws.cell(r, 1).value == "Fossil oil":
             ws.cell(r, 3).value, ws.cell(r, 4).value, ws.cell(r, 5).value = 30, 20, 25
+            ws.cell(r, 7).value = None   # Quelle entfernen
     wb.save(xlsx)
     rows, errors = excel_to_csv.read_excel(xlsx)
     assert any("Min (30.0) > Max (20.0)" in e for e in errors)
@@ -38,3 +39,29 @@ def test_invalid_values_are_rejected(tmp_path):
     out = tmp_path / "out.csv"
     assert excel_to_csv.main(["x", str(xlsx), str(out)]) == 1
     assert not out.exists()
+
+
+def test_alle_15_kategorien_und_im_mix(tmp_path):
+    """Jede Erzeugungsart von Energy-Charts hat eine Zeile; Pumpspeicher ist nicht im Mix."""
+    from dene.kategorien import KATEGORIEN
+    rows, errors = excel_to_csv.read_excel(excel_to_csv.DEFAULT_XLSX)
+    assert errors == []
+    assert {r["energy_charts_name"] for r in rows} == {k.key for k in KATEGORIEN}
+    pump = next(r for r in rows if r["energy_charts_name"] == "Hydro pumped storage")
+    assert pump["im_mix"] == "nein"
+
+
+def test_weitere_blaetter_stoeren_nicht(tmp_path):
+    """Bruno kann eigene Blätter ergänzen – gelesen wird nur LCOE_EnergyCharts."""
+    from openpyxl import Workbook
+    quelle = load_workbook(excel_to_csv.DEFAULT_XLSX, data_only=True)[excel_to_csv.SHEET]
+    wb = Workbook()
+    wb.active.title = "Netzentgelte"
+    wb.active["A1"] = "energy_charts_name"          # sieht aus wie unsere Kopfzeile – darf nicht stören
+    ziel = wb.create_sheet(excel_to_csv.SHEET)
+    for row in quelle.iter_rows(values_only=True):  # nur Werte (wie eine in Excel gespeicherte Datei)
+        ziel.append(row)
+    xlsx = tmp_path / "mit_blatt.xlsx"
+    wb.save(xlsx)
+    rows, errors = excel_to_csv.read_excel(xlsx)
+    assert errors == [] and len(rows) == 15

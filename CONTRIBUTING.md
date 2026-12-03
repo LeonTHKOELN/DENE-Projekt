@@ -4,7 +4,7 @@
 
 1. **Änderungen nur im Repo**, nie direkt in Home Assistant. In Home Assistant wird nur `git pull` ausgeführt – sonst entstehen Konflikte.
 2. **Eine Quelle der Wahrheit je Inhalt:**
-   - LCOE-Werte → `excel/lcoe_parameter.xlsx` (nicht die CSV)
+   - LCOE-Werte → `excel/Daten-Logbuch.xlsx` (nicht die CSV)
    - Rechenlogik → `src/dene/` (nicht in Home-Assistant-Templates, im Dashboard-JavaScript oder in Streamlit)
    - Dashboards → `tools/dashboard_<name>.py` (nicht das YAML)
    - Begründungen → `docs/entscheidungen.md`

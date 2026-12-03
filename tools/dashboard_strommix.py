@@ -123,7 +123,7 @@ kpis = [
         Stromgestehungskosten des Mixes
         {{% if d is mapping and d.lcoe_mix is not none %}}
         # {{{{ '%.1f' | format(d.lcoe_mix) {F} }}}} <small>ct/kWh</small>
-        <small>Spanne {{{{ '%.1f' | format(d.lcoe_mix_min or 0) {F} }}}}–{{{{ '%.1f' | format(d.lcoe_mix_max or 0) {F} }}}} · Fraunhofer ISE 2024, Neuanlagen</small>
+        <small>Spanne {{{{ '%.1f' | format(d.lcoe_mix_min or 0) {F} }}}}–{{{{ '%.1f' | format(d.lcoe_mix_max or 0) {F} }}}} · Neuanlagen, Quellen siehe Excel</small>
         {{% else %}}
         # – <small>ct/kWh</small>
         <small>Daten werden geladen …</small>
@@ -205,16 +205,16 @@ kosten = L(f"""
     {{% if d is mapping %}}
     <small>LCOE Min/Ansatz/Max und Beitrag in ct/kWh · Beitrag = Gewicht × LCOE (Ansatz) · Stand {{{{ d.stand }}}}</small>
 
-    {{% set mit = d.quellen | selectattr('lcoe', 'ne', none) | sort(attribute='beitrag', reverse=true) | list %}}
-    {{% set ohne = d.quellen | selectattr('lcoe', 'eq', none) | sort(attribute='mw', reverse=true) | list %}}
+    {{% set mit = d.quellen | selectattr('beitrag', 'ne', none) | sort(attribute='beitrag', reverse=true) | list %}}
+    {{% set ohne = d.quellen | selectattr('beitrag', 'eq', none) | list %}}
     | Quelle | Min | Ansatz | Max | Beitrag |
     |:--|--:|--:|--:|--:|
     {{% for q in mit + ohne -%}}
-    | <font color="{{{{ q.farbe }}}}">■</font> {{{{ q.name }}}} | {{{{ (q.lcoe_min | string {F}) if q.lcoe_min is not none else '–' }}}} | {{{{ ('**' ~ (q.lcoe | string {F}) ~ '**') if q.lcoe is not none else '*fehlt*' }}}} | {{{{ (q.lcoe_max | string {F}) if q.lcoe_max is not none else '–' }}}} | {{{{ ('%.2f' | format(q.beitrag) {F}) if q.beitrag is not none else '–' }}}} |
+    | <font color="{{{{ q.farbe }}}}">■</font> {{{{ q.name }}}} | {{{{ (q.lcoe_min | string {F}) if q.lcoe_min is not none else '–' }}}} | {{{{ ('**' ~ (q.lcoe | string {F}) ~ '**') if q.lcoe is not none else '*fehlt*' }}}} | {{{{ (q.lcoe_max | string {F}) if q.lcoe_max is not none else '–' }}}} | {{{{ ('%.2f' | format(q.beitrag) {F}) if q.beitrag is not none else ('*nicht im Mix*' if q.lcoe is not none else '–') }}}} |
     {{% endfor -%}}
     | **LCOE Strommix** | {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}** | {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}**<br><small>Min {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} · Max {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}}</small> |
 
-    <small>Fehlende Werte in daten/parameter/lcoe.csv ergänzen. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{{{ '%.1f' | format(d.ohne_lcoe_anteil) {F} }}}} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
+    <small>Werte pflegen in excel/Daten-Logbuch.xlsx, Blatt LCOE_EnergyCharts. Quellen mit *fehlt* oder *nicht im Mix* gehen nicht in den LCOE Strommix ein ({{{{ '%.1f' | format(d.ohne_lcoe_anteil) {F} }}}} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
     {{% else %}}Daten werden geladen …{{% endif %}}
 """)
 
@@ -223,7 +223,7 @@ price_legend = L("""
 
     Über dem grünen Band decken die Markterlöse die Vollkosten neuer Anlagen für diesen Mix, darunter nicht. Der Börsenpreis folgt den Grenzkosten (Merit-Order), die LCOE sind Vollkosten von Neuanlagen – kein direkter Kostenvergleich.
 
-    <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in daten/parameter/lcoe.csv</small>
+    <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Kost et al. (2024), Fraunhofer ISE, u. a. – Quellen je Erzeugungsart in excel/Daten-Logbuch.xlsx</small>
 """)
 
 pp = "sensor.dene_preis"

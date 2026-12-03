@@ -15,7 +15,7 @@ Dieselben Module können später Streamlit und die Auswertungen für AP1–AP7 n
 ```mermaid
 flowchart TB
     API["Energy-Charts API<br/>/public_power · /price · /public_power_forecast"]
-    X["excel/lcoe_parameter.xlsx"] -->|GitHub-Aktion| C["daten/parameter/lcoe.csv"]
+    X["excel/Daten-Logbuch.xlsx"] -->|GitHub-Aktion| C["daten/parameter/lcoe.csv"]
 
     subgraph PY["Python (src/dene/)"]
         EC["energy_charts.py<br/>Abruf + Zwischenspeicher<br/>max. 1 Anfrage / 30 s"]

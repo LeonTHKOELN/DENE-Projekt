@@ -122,7 +122,8 @@ def kennzahlen(erzeugung: dict, param: LcoeParameter, preis: dict | None = None,
             "key": key, "name": param.namen.get(key, k.name), "gruppe": k.gruppe, "farbe": k.farbe,
             "mw": round(mw), "anteil": anteil(mw),
             "lcoe": lc, "lcoe_min": param.minimum.get(key), "lcoe_max": param.maximum.get(key),
-            "beitrag": rund(mw / mix["abgedeckt_mw"] * lc) if lc is not None and mix["abgedeckt_mw"] > 0 else None,
+            "im_mix": param.im_mix(key),
+            "beitrag": rund(mw / mix["abgedeckt_mw"] * lc) if param.im_mix(key) and mix["abgedeckt_mw"] > 0 else None,
         })
     quellen.sort(key=lambda q: q["mw"], reverse=True)
 
