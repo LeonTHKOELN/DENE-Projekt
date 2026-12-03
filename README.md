@@ -74,7 +74,7 @@ DENE-Projekt/
 ├── excel/             Excel-Modelle, z. B. LCOE-Stammdatei
 ├── homeassistant/     AP8: Sensoren, Dashboards, Hilfsskripte
 ├── tools/             Generatoren und Konverter
-├── tests/             automatische Tests
+│   └── lcoe/          Excel → CSV → Home Assistant, inkl. Tests
 └── docs/              Architektur, Datenlogbuch, Entscheidungen, Einrichtung
 ```
 
@@ -134,7 +134,7 @@ Die Liste der Dashboards liegt damit im Repo – neue Dashboards kommen per `git
 ```bash
 pip install -r requirements.txt
 pytest -q
-python3 tools/excel_to_csv.py        # Excel → CSV
+python3 tools/lcoe/excel_to_csv.py        # Excel → CSV
 python3 tools/dashboard_strommix.py     # Dashboard-YAML neu erzeugen
 ```
 

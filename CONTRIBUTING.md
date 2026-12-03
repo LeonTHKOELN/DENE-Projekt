@@ -44,5 +44,5 @@ python3 tools/dashboard_<name>.py   # nur wenn ein Dashboard-Generator geändert
 | eine Methodik- oder Technikentscheidung getroffen | `docs/entscheidungen.md` (neue Nummer E-xx) |
 | einen Sensor hinzugefügt | `docs/architektur.md` (Tabelle Sensoren) + Kommentar in der YAML-Datei |
 | einen Abgleich / eine Validierung gemacht | `docs/datenlogbuch.md` (Prüfungen) |
-| ein neues Python-Modul geschrieben | Docstring im Modul + Test in `tests/test_<modul>.py` |
+| ein neues Python-Modul geschrieben | Docstring im Modul + Test `test_<modul>.py` direkt neben dem Modul |
 | ein neues Dashboard angelegt | Eintrag in `homeassistant/dashboards.yaml` + Zeile in `homeassistant/README.md` |

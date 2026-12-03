@@ -4,7 +4,7 @@
 Wird von Home Assistant (command_line-Sensor, siehe packages/lcoe.yaml) aufgerufen,
 kann aber auch eigenständig genutzt werden:
 
-    python3 homeassistant/scripts/read_lcoe.py [pfad/zur/lcoe.csv]
+    python3 tools/lcoe/read_lcoe.py [pfad/zur/lcoe.csv]
 
 Die CSV darf mit deutschem Excel bearbeitet werden: Trennzeichen ";" und
 Dezimalkomma werden ebenso akzeptiert wie "," und Dezimalpunkt.
@@ -23,7 +23,7 @@ import json
 import sys
 from pathlib import Path
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "parameter" / "lcoe.csv"
+DEFAULT_PATH = Path(__file__).resolve().parents[2] / "daten" / "parameter" / "lcoe.csv"
 
 
 def _to_float(text: str | None) -> float | None:

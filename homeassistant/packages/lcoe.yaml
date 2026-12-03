@@ -16,7 +16,7 @@ command_line:
   - sensor:
       name: LCOE Parameter
       unique_id: lcoe_parameter
-      command: "python3 /config/dene/homeassistant/scripts/read_lcoe.py /config/dene/daten/parameter/lcoe.csv"
+      command: "python3 /config/dene/tools/lcoe/read_lcoe.py /config/dene/daten/parameter/lcoe.csv"
       value_template: "{{ value_json.n }}"
       json_attributes:
         - lcoe

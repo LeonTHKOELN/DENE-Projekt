@@ -13,7 +13,7 @@ Wird im Home-Assistant-Dashboard für den Vergleich **Börsenpreis vs. Stromgest
 3. Die GitHub-Aktion „LCOE-CSV aus Excel“ prüft die Werte (Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden) und schreibt `daten/parameter/lcoe.csv` (ca. 1 Minute, Reiter „Actions“). Bei Fehlern schlägt sie fehl und die CSV bleibt unverändert.
 4. In Home Assistant: `cd /config/dene && git pull` – der Sensor liest die Datei spätestens nach 5 Minuten neu ein.
 
-Lokal geht es auch ohne GitHub-Aktion: `python3 tools/excel_to_csv.py`
+Lokal geht es auch ohne GitHub-Aktion: `python3 tools/lcoe/excel_to_csv.py`
 
 ### Spalten
 

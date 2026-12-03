@@ -3,10 +3,10 @@
 
 Die Excel ist die einzige Stelle, an der LCOE-Werte gepflegt werden. Dieses Skript
 liest das Blatt "LCOE", prüft die Werte und schreibt die CSV, die Home Assistant
-(homeassistant/scripts/read_lcoe.py) und die Python-Module einlesen.
+(tools/lcoe/read_lcoe.py) und die Python-Module einlesen.
 
 Aufruf:
-    python3 tools/excel_to_csv.py [excel_datei] [csv_datei]
+    python3 tools/lcoe/excel_to_csv.py [excel_datei] [csv_datei]
 
 Läuft auch automatisch als GitHub-Aktion, sobald die Excel-Datei geändert wird
 (.github/workflows/lcoe-csv.yml).
@@ -20,7 +20,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_XLSX = ROOT / "excel" / "lcoe_parameter.xlsx"
 DEFAULT_CSV = ROOT / "daten" / "parameter" / "lcoe.csv"
 SHEET = "LCOE"

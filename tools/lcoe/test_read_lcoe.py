@@ -1,9 +1,9 @@
-"""Tests für homeassistant/scripts/read_lcoe.py (ausführen mit: pytest)."""
+"""Tests für tools/lcoe/read_lcoe.py (ausführen mit: pytest)."""
 import importlib.util
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("read_lcoe", ROOT / "homeassistant/scripts/read_lcoe.py")
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("read_lcoe", ROOT / "tools/lcoe/read_lcoe.py")
 read_lcoe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(read_lcoe)
 

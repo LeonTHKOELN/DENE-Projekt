@@ -22,9 +22,9 @@ jobs:
           python-version: "3.12"
       - run: pip install openpyxl pytest
       - name: CSV aus Excel erzeugen
-        run: python3 tools/excel_to_csv.py
+        run: python3 tools/lcoe/excel_to_csv.py
       - name: Tests
-        run: pytest -q tests
+        run: pytest -q
       - name: CSV committen (falls geändert)
         run: |
           if git diff --quiet -- daten/parameter/lcoe.csv; then

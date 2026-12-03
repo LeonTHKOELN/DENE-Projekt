@@ -34,7 +34,7 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 | 03.12.2026 | Plausibilität Gesamterzeugung vs. Last | Last liegt meist 5–15 GW über der öffentlichen Nettoerzeugung (Importe, industrielle Eigenerzeugung), nachts zeitweise darunter (Export) – plausibel |
 | 01.12.2026 | Abgleich Kurvenform mit energy-charts.info | Unterschiede nur durch Stapelreihenfolge und Mittelung → Reihenfolge und 15-min-Auflösung angeglichen |
 | laufend | Eigener EE-Anteil vs. Prüfwert Energy-Charts | in der KPI-Kachel sichtbar |
-| laufend | LCOE-Excel: Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden | automatisch in der GitHub-Aktion und in `tests/` |
+| laufend | LCOE-Excel: Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden | automatisch in der GitHub-Aktion und in `tools/lcoe/test_*.py` |
 
 ## Chronik
 

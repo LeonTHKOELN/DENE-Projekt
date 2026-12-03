@@ -1,15 +1,15 @@
-"""Tests für tools/excel_to_csv.py (ausführen mit: pytest)."""
+"""Tests für tools/lcoe/excel_to_csv.py (ausführen mit: pytest)."""
 import importlib.util
 import shutil
 from pathlib import Path
 
 from openpyxl import load_workbook
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("excel_to_csv", ROOT / "tools/excel_to_csv.py")
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("excel_to_csv", ROOT / "tools/lcoe/excel_to_csv.py")
 excel_to_csv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(excel_to_csv)
-spec2 = importlib.util.spec_from_file_location("read_lcoe", ROOT / "homeassistant/scripts/read_lcoe.py")
+spec2 = importlib.util.spec_from_file_location("read_lcoe", ROOT / "tools/lcoe/read_lcoe.py")
 read_lcoe = importlib.util.module_from_spec(spec2)
 spec2.loader.exec_module(read_lcoe)
 
