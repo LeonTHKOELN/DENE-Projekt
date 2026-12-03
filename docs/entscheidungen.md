@@ -11,6 +11,7 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Entscheidung:** Gruppe „Sonstige“, nicht „Erneuerbar“.
 - **Begründung:** Pumpspeicher speichert Netzstrom aus dem jeweiligen Mix; als erneuerbar gezählt würde Strom doppelt erfasst. Die amtliche Statistik zählt bei Pumpspeichern nur die Erzeugung aus natürlichem Zufluss als erneuerbar und weist den EE-Anteil „ohne Pumpspeichererzeugung“ aus (AG Energiebilanzen; Umweltbundesamt/AGEE-Stat).
 - **Folgen:** Natürlicher Zufluss in Pumpspeicherbecken wird von Energy-Charts nicht getrennt ausgewiesen und daher konservativ mit unter „Pumpspeicher“ geführt.
+- **Pumpspeicher-Verbrauch** (Strom zum Hochpumpen, API-Reihe mit „consumption“) ist Verbrauch, keine Erzeugung: im Erzeugungs-Chart wie bei Energy-Charts als negative Fläche dargestellt, in Anteilen und LCOE-Mix nicht enthalten.
 
 ### E-02 Laufwasser und Speicherwasser zählen als erneuerbar
 - **Begründung:** Energie aus Flussströmung bzw. natürlichem Zufluss (Regen, Schnee); kein Netzstrom eingespeichert. Entspricht der amtlichen Abgrenzung „Lauf- und Speicherwasser“.

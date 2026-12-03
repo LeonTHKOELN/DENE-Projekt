@@ -89,7 +89,7 @@ TOOLTIP = L("""
           const k = i + 1;
           const below = (k < n.length && ist(n[k]) === ist(nm) && !n[k].startsWith('Last')) ? (series[k][dataPointIndex] ?? 0) : 0;
           val = v - below;
-          if (val < 0.05) return;
+          if (Math.abs(val) < 0.05) return;
         }
         rows.push('<div style="display:flex;gap:5px;align-items:center;white-space:nowrap">'
           + '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + col[i] + '"></span>'
@@ -191,12 +191,25 @@ for K in reversed(range(len(layers))):
 for n, keys, c in reversed(FC_LAYERS):
     gen_series.append({"entity": "sensor.dene_erzeugung", "name": n, "color": c, "opacity": 0.45, "data_generator": fc_layer(keys)})
 
+# Pumpspeicher-Verbrauch: Strom, den Pumpspeicher zum Hochpumpen aus dem Netz beziehen. Wie bei Energy-Charts
+# als negative Fläche unter der Nulllinie. Kein Teil der Erzeugung -> nicht in Anteilen und LCOE (src/dene/kategorien.py).
+PUMP_COLOR = "#4B5DAD"
+PUMP_USE = L(f"""
+    {GRID}
+    const a = entity.attributes;
+    const p = a.production_types.find(q => /pumped/i.test(q.name) && /consumption/i.test(q.name));
+    if (!p) return [];
+    const g = makeGrid(a);
+    return g.ts.map((t, i) => [t * 1000, p.data[i] === null ? null : -Math.abs(p.data[i]) / 1000]).concat(g.fut.map(t => [t * 1000, null]));
+""")
+gen_series.append({"entity": "sensor.dene_erzeugung", "name": "Pumpspeicher Verbrauch", "color": PUMP_COLOR, "data_generator": PUMP_USE})
+
 def _legend():
     parts = []
     for grp in ("Erneuerbar", "Fossil", "Sonstige"):
         items = "  ".join(f'<font color="{col}">■</font> {de}' for api, de, col, g in CATS if g == grp)
         parts.append(f"**{grp}** {items}")
-    return "  ·  ".join(parts) + "  ·  **—** Last\n\n<small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **gestrichelt** = Last-Prognose (Energy-Charts). Für konventionelle Kraftwerke gibt es keine Prognose – die Lücke zwischen Prognose-Flächen und Last decken Kohle, Gas, Biomasse, Importe usw.</small>\n"
+    return "  ·  ".join(parts) + "  ·  **—** Last  ·  <font color=\"" + PUMP_COLOR + "\">■</font> Pumpspeicher Verbrauch (negativ)\n\n<small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **gestrichelt** = Last-Prognose (Energy-Charts). Für konventionelle Kraftwerke gibt es keine Prognose – die Lücke zwischen Prognose-Flächen und Last decken Kohle, Gas, Biomasse, Importe usw.</small>\n"
 gen_legend = _legend()
 
 donut_series = [{"entity": "sensor.lcoe_mix_aktuell", "name": n, "color": c, "data_generator": donut_gen(k)} for n, k, c in layers]
@@ -253,7 +266,7 @@ _dash_tmp = {"title": "Strommix", "views": [{
             {"type": "custom:apexcharts-card", "grid_options": full,
              "header": {"show": True, "title": "Erzeugung nach Quelle – letzte 5 Tage (GW)", "show_states": False},
              "graph_span": GRAPH_SPAN, "span": SPAN, "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
-             "yaxis": [{"min": 0, "decimals": 0}],
+             "yaxis": [{"decimals": 0}],
              "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"},
                              "tooltip": {"shared": True, "custom": TOOLTIP}},
              "all_series_config": {"type": "area", "opacity": 1, "stroke_width": 0, "extend_to": False, "float_precision": 1},

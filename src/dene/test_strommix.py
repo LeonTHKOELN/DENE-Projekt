@@ -21,13 +21,14 @@ def test_unvollstaendige_letzte_viertelstunde_wird_ignoriert():
 
 def test_kennzahlen_von_hand_nachgerechnet():
     e = erzeugung(Wind_onshore=[12000, None], Fossil_gas=[18000, 21000], Hydro_pumped_storage=[-500, 0])
+    e["production_types"].append({"name": "Hydro pumped storage consumption", "data": [-3000, -3000]})
     e["production_types"].append({"name": "Renewable share of generation", "data": [40.0, None]})
     p = LcoeParameter(ansatz={"Wind onshore": 6, "Fossil gas": 15}, namen={"Fossil gas": "Erdgas (GuD)"})
     k = kennzahlen(e, p)
     assert k["ee_anteil"] == 40.0                    # 12 / (12 + 18), nicht 0 % wegen fehlendem Wind
     assert k["ee_anteil_api"] == 40.0
     assert k["lcoe_mix"] == round((12 * 6 + 18 * 15) / 30, 2)
-    assert k["gesamt_gw"] == 30.0                    # negative Pumpspeicher-Leistung (Pumpen) zählt nicht
+    assert k["gesamt_gw"] == 30.0                    # Pumpen (negativ bzw. 'consumption') ist keine Erzeugung
     assert len(k["quellen"]) == 15                   # alle Kategorien sichtbar, auch ohne Daten
     gas = next(q for q in k["quellen"] if q["key"] == "Fossil gas")
     assert gas["name"] == "Erdgas (GuD)" and gas["gruppe"] == "Fossil"

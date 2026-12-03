@@ -24,7 +24,8 @@ def _speicher_fuellen(sp, heute, jetzt):
         t1 = min(ec.tagesbeginn_unix(heute + timedelta(days=b + 1)), int(jetzt))
         ts = list(range(t0, t1, 900))
         reihen = [{"name": k.key, "data": [1000.0] * len(ts)} for k in KATEGORIEN]
-        return {"unix_seconds": ts, "production_types": reihen + [{"name": "Load", "data": [60000.0] * len(ts)}]}
+        return {"unix_seconds": ts, "production_types": reihen + [{"name": "Load", "data": [60000.0] * len(ts)},
+                {"name": "Hydro pumped storage consumption", "data": [-2000.0] * len(ts)}]}
     morgen_ende = ec.tagesbeginn_unix(heute + timedelta(days=2))
     for a in ec.standard_abfragen(heute):
         if a.pfad == "/public_power":
