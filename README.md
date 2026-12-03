@@ -39,27 +39,20 @@ Dashboard **„Strommix“** in Home Assistant:
 
 ```mermaid
 flowchart LR
-    subgraph Quellen
-        API["Energy-Charts API<br/>(Fraunhofer ISE)<br/>Erzeugung · Preis · Prognose"]
-        XLSX["excel/lcoe_parameter.xlsx<br/>LCOE-Stammdaten<br/>(von uns gepflegt)"]
+    API["Energy-Charts API<br/>(Fraunhofer ISE)"]
+    XLSX["excel/lcoe_parameter.xlsx<br/>(von uns gepflegt)"]
+    XLSX -->|GitHub-Aktion prüft| CSV["daten/parameter/lcoe.csv"]
+    subgraph PY["Python – rechnet (src/dene/)"]
+        ABR["Abruf + Zwischenspeicher"]
+        RECH["Kennzahlen, LCOE-Mix,<br/>Zeitreihen"]
     end
-    subgraph GitHub
-        ACT["GitHub-Aktion<br/>prüft Werte"]
-        CSV["daten/parameter/lcoe.csv"]
-    end
-    subgraph HA["Home Assistant"]
-        REST["REST-Sensoren<br/>(packages/*.yaml)"]
-        LCOE["sensor.lcoe_parameter"]
-        KZ["Kennzahlen-Sensoren<br/>(LCOE-Mix, EE-Anteil …)"]
+    subgraph HA["Home Assistant – zeigt an"]
+        SEN["Sensoren dene_*"]
         DB["Dashboard Strommix"]
     end
-    API -->|alle 15 min / 1 h / 6 h| REST
-    XLSX -->|Upload| ACT --> CSV
-    CSV -->|git pull| LCOE
-    REST --> KZ
-    LCOE --> KZ
-    REST --> DB
-    KZ --> DB
+    API --> ABR --> RECH
+    CSV --> RECH
+    RECH -->|JSON| SEN --> DB
 ```
 
 Ausführlich mit allen Sensoren und Abhängigkeiten: [docs/architektur.md](docs/architektur.md)
@@ -70,11 +63,12 @@ Ausführlich mit allen Sensoren und Abhängigkeiten: [docs/architektur.md](docs/
 
 ```
 DENE-Projekt/
+├── src/dene/          Python-Module – die Rechenlogik
 ├── daten/parameter/   lcoe.csv – automatisch aus excel/
 ├── excel/             Excel-Modelle, z. B. LCOE-Stammdatei
-├── homeassistant/     AP8: Sensoren, Dashboards, Hilfsskripte
+├── homeassistant/     AP8: Sensoren und Dashboards (zeigen nur an)
 ├── tools/             Generatoren und Konverter
-│   └── lcoe/          Excel → CSV → Home Assistant, inkl. Tests
+│   └── lcoe/          Excel → CSV, inkl. Tests
 └── docs/              Architektur, Datenlogbuch, Entscheidungen, Einrichtung
 ```
 
@@ -82,21 +76,21 @@ Ordner werden erst angelegt, wenn etwas hineinkommt. Dafür ist festgelegt, wohi
 
 | Ordner (kommt später) | Inhalt |
 |:--|:--|
-| `src/dene/<modul>/` | Python-Module mit der Rechenlogik (AP1–AP7), z. B. `lcoe/`, `kosten/`, `optimierung/` |
 | `auswertungen/apN/` | Skripte und Grafiken je Arbeitspaket |
-| `daten/roh/` | API-Abzüge (nicht im Git) |
 | `daten/aufbereitet/` | bereinigte Zeitreihen, z. B. Jahresdatensatz |
 | `app/` | Streamlit-Oberfläche |
 | `abgabe/` | Bericht und Präsentation |
+
+`daten/roh/` entsteht automatisch als Zwischenspeicher der API-Abfragen und ist nicht im Git.
 
 **Was ändere ich wo?**
 
 | Ich will … | Datei |
 |:--|:--|
 | LCOE-Werte ändern | `excel/lcoe_parameter.xlsx` |
-| ein Modell programmieren | `src/dene/<modul>/` |
+| etwas berechnen / ein Modell programmieren | `src/dene/<modul>.py` + `test_<modul>.py` daneben |
 | eine Grafik für den Bericht erzeugen | `auswertungen/apN/` |
-| einen Sensor ändern | `homeassistant/packages/` |
+| einen Sensor ändern | `homeassistant/packages/` (nur Anzeige – gerechnet wird in `src/dene/`) |
 | ein Dashboard ändern | `tools/dashboard_<name>.py`, danach ausführen |
 | ein neues Dashboard anlegen | Generator in `tools/` + Eintrag in `homeassistant/dashboards.yaml` |
 | eine Entscheidung begründen | `docs/entscheidungen.md` |
@@ -145,9 +139,9 @@ python3 tools/dashboard_strommix.py     # Dashboard-YAML neu erzeugen
 | AP | Was dieses Repo heute beiträgt | Offen |
 |:--|:--|:--|
 | AP1 LCOE, § 14a, Strompreis | LCOE-Stammdaten mit Quellen, Vergleich Börsenpreis vs. LCOE des Mixes, Merit-Order-Beispiele aus Live-Daten | eigene LCOE-Berechnung (Annuitätenmethode), Netzentgelt-Excel, Strompreiszerlegung |
-| AP2 Daten | Abruf Erzeugung, Day-Ahead-Preis, Prognosen per API; Datenlogbuch begonnen | Jahresdatensatz (Datei), Lastprofile, Wetterdaten |
+| AP2 Daten | Python-Abruf (`src/dene/energy_charts.py`) für Erzeugung, Day-Ahead-Preis, Prognosen; Datenlogbuch begonnen | Jahresdatensatz (Datei), Lastprofile, Wetterdaten |
 | AP3–AP7 | – | Lastprofil, Szenarien, Flexibilität, Kostenfunktion, Optimierung (Python) |
-| AP8 Home Assistant | Dashboard-Gerüst, Datenanbindung, Repo-Workflow | Anlagen (PV, Batterie, WP, E-Auto, Heizstab), Optimierungsvorschläge, Python-Module einbinden |
+| AP8 Home Assistant | Dashboard, Python-Module eingebunden (`python3 -m dene.homeassistant`), Repo-Workflow | Anlagen (PV, Batterie, WP, E-Auto, Heizstab), Optimierungsvorschläge, Python-Module einbinden |
 
 ---
 

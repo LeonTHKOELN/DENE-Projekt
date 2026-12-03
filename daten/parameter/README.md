@@ -11,7 +11,7 @@ Wird im Home-Assistant-Dashboard für den Vergleich **Börsenpreis vs. Stromgest
 1. `excel/lcoe_parameter.xlsx` herunterladen, im Blatt „LCOE“ die blauen Zellen ändern (Anleitung im Blatt „Anleitung“).
 2. Auf GitHub hochladen: Ordner `excel/` → „Add file → Upload files“ → „Commit changes“.
 3. Die GitHub-Aktion „LCOE-CSV aus Excel“ prüft die Werte (Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden) und schreibt `daten/parameter/lcoe.csv` (ca. 1 Minute, Reiter „Actions“). Bei Fehlern schlägt sie fehl und die CSV bleibt unverändert.
-4. In Home Assistant: `cd /config/dene && git pull` – der Sensor liest die Datei spätestens nach 5 Minuten neu ein.
+4. In Home Assistant: `cd /config/dene && git pull` – die Werte sind spätestens nach 1 Minute im Dashboard (`sensor.dene_strommix` liest die CSV bei jedem Aufruf).
 
 Lokal geht es auch ohne GitHub-Aktion: `python3 tools/lcoe/excel_to_csv.py`
 

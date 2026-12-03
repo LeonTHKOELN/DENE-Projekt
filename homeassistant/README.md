@@ -1,16 +1,12 @@
 # homeassistant/
 
-Alles, was Home Assistant einliest. Eingebunden über `configuration.yaml` (siehe [docs/home-assistant-einrichtung.md](../docs/home-assistant-einrichtung.md)).
+Alles, was Home Assistant einliest. **Hier wird nichts berechnet** – die Sensoren rufen die Python-Module in `src/dene/` auf und zeigen deren Ergebnisse an. Eingebunden über `configuration.yaml` (siehe [docs/home-assistant-einrichtung.md](../docs/home-assistant-einrichtung.md)).
 
-| Datei | Typ | Aufgabe |
-|:--|:--|:--|
-| `packages/energy_charts.yaml` | REST | Erzeugung gestern + heute (15 min) |
-| `packages/energy_charts_woche.yaml` | REST | Erzeugung der Vortage in zwei Stücken (6 h) |
-| `packages/energy_charts_prognose.yaml` | REST | Prognose Solar, Wind onshore/offshore, Last (1 h) |
-| `packages/day_ahead.yaml` | REST | Day-Ahead-Preis DE-LU (15 min) |
-| `packages/lcoe.yaml` | command_line | liest `daten/parameter/lcoe.csv` über `tools/lcoe/read_lcoe.py` (5 min) |
-| `packages/strommix_kennzahlen.yaml` | Template | LCOE-Mix, Börsenpreis, Differenz, EE-Anteil |
-| `dashboards.yaml` | Liste | alle Dashboards (eingebunden in `configuration.yaml`) |
-| `dashboards/strommix.yaml` | Dashboard | **erzeugt** von `tools/dashboard_strommix.py` – nicht von Hand ändern |
+| Datei | Aufgabe |
+|:--|:--|
+| `packages/dene.yaml` | vier Sensoren, die `python3 -m dene.homeassistant …` aufrufen: Strommix, Erzeugung, Preis, Prognose |
+| `packages/strommix_kennzahlen.yaml` | einzelne Zahlen (LCOE-Mix, Börsenpreis, Differenz, EE-Anteil) aus `sensor.dene_strommix` weitergereicht |
+| `dashboards.yaml` | Liste aller Dashboards (eingebunden in `configuration.yaml`) |
+| `dashboards/strommix.yaml` | Dashboard – **erzeugt** von `tools/dashboard_strommix.py`, nicht von Hand ändern |
 
 Zusammenhänge: [docs/architektur.md](../docs/architektur.md)

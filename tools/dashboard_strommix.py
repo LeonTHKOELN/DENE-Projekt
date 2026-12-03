@@ -7,53 +7,26 @@ yaml.add_representer(Lit, lit_rep, Dumper=yaml.SafeDumper)
 L = lambda s: Lit(textwrap.dedent(s).strip('\n') + '\n')
 
 FILTER = "!/load|share|consumption|cross border/i.test(q.name)"
-# Jede Erzeugungsart der API einzeln (Transparenz). Reihenfolge und Farben wie bei energy-charts.info
-# (Stapel von unten nach oben), damit das Diagramm direkt mit dem Original verglichen werden kann.
-# (API-Name, Anzeigename, Farbe, Gruppe) – Farben identisch in packages/strommix_kennzahlen.yaml
-CATS = [
-    ('Hydro Run-of-River', 'Laufwasser', '#3949C6', 'Erneuerbar'),
-    ('Biomass', 'Biomasse', '#5FAE5F', 'Erneuerbar'),
-    ('Fossil brown coal / lignite', 'Braunkohle', '#A89888', 'Fossil'),
-    ('Fossil hard coal', 'Steinkohle', '#555555', 'Fossil'),
-    ('Fossil oil', 'Öl', '#8E7C68', 'Fossil'),
-    ('Fossil coal-derived gas', 'Kohlegas', '#E8D3A0', 'Fossil'),
-    ('Fossil gas', 'Erdgas', '#F0AB7E', 'Fossil'),
-    ('Geothermal', 'Geothermie', '#5A5AAE', 'Erneuerbar'),
-    ('Hydro water reservoir', 'Speicherwasser', '#C9D4F8', 'Erneuerbar'),
-    ('Hydro pumped storage', 'Pumpspeicher', '#5DADE2', 'Sonstige'),
-    ('Others', 'Andere', '#A99BCB', 'Sonstige'),
-    ('Waste', 'Müll', '#6E5038', 'Sonstige'),
-    ('Wind offshore', 'Wind offshore', '#A9BFA2', 'Erneuerbar'),
-    ('Wind onshore', 'Wind onshore', '#CFE2CA', 'Erneuerbar'),
-    ('Solar', 'Solar', '#F7D47E', 'Erneuerbar'),
-]
+# Erzeugungsarten (Name, Farbe, Gruppe, Reihenfolge) kommen aus src/dene/kategorien.py – einzige Stelle dafür
+from pathlib import Path as _P
+sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "src"))
+from dene.kategorien import KATEGORIEN
+CATS = [(k.key, k.name, k.farbe, k.gruppe) for k in KATEGORIEN]
 layers = [(de, [api], col) for api, de, col, grp in CATS]
 LAYERS = json.dumps([l[1] for l in layers])
 NAMED = json.dumps([k for l in layers for k in l[1]])
 
-# 15-Minuten-Auflösung wie bei Energy-Charts (keine Mittelung); nur Lücken (null) werden entfernt
-HOURLY = "const clean = (pts) => pts.filter(([t, v]) => v !== null);"
-# Setzt die Vortage (Sensoren ..._woche und ..._vortag) und gestern+heute zu einer Zeitreihe zusammen;
-# bei Überschneidung gewinnt jeweils der neuere Sensor
-MERGE = ("const mergeWeek = (a) => { "
-         "const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; "
-         "const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); "
-         "srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); "
-         "srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; "
-         "const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); "
-         "h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); "
-         "return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };")
+# 15-Minuten-Auflösung wie bei Energy-Charts (keine Mittelung)
 SPAN = {"start": "day", "offset": "-4d"}   # gemeinsame Zeitachse für Erzeugung und Preis: vor 4 Tagen 0:00 …
 GRAPH_SPAN = "6d"                          # … bis morgen 24:00 (5 Tage + Day-Ahead morgen)
-DAYS = 5   # Anzeigezeitraum Erzeugungs-Chart in Tagen (Vortage aus energy_charts_woche.yaml)
+
 
 # Gemeinsames Zeitraster für Ist-Werte UND Prognose: alle Reihen des Erzeugungs-Charts liefern Werte
 # auf exakt denselben Zeitpunkten (fehlende = null). Nur so passen Tooltip und Flächen zusammen.
-FC_IDS = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore",
-          "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}
-GRID = ("const FC = " + json.dumps(FC_IDS) + "; "
-        "const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; "
-        "const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; "
+GRID = ("const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; "
+        "const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; "
+        "const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; "
+        "const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; "
         "const makeGrid = (a) => { const gen = a.production_types.filter(q => " + FILTER + "); let last = -1; "
         "gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); "
         "const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; "
@@ -63,9 +36,8 @@ GRID = ("const FC = " + json.dumps(FC_IDS) + "; "
 def gen_layer(K):
     return L(f"""
         // Ist-Werte: kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), 15-min-Werte
-        {MERGE}
         {GRID}
-        const a = mergeWeek(entity.attributes), LAYERS = {LAYERS}, K = {K};
+        const a = entity.attributes, LAYERS = {LAYERS}, K = {K};
         const g = makeGrid(a);
         const named = LAYERS.slice(0, K + 1).flat();
         const use = g.gen.filter(q => named.includes(q.name));
@@ -74,9 +46,8 @@ def gen_layer(K):
     """)
 
 LOAD = L(f"""
-    {MERGE}
-    {GRID}
-    const a = mergeWeek(entity.attributes), p = a.production_types.find(q => q.name === 'Load');
+        {GRID}
+    const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
     if (!p) return [];
     const g = makeGrid(a);
     return g.ts.map((t, i) => [t * 1000, p.data[i] === null ? null : p.data[i] / 1000]).concat(g.fut.map(t => [t * 1000, null]));
@@ -90,18 +61,16 @@ FC_LAYERS = [("Wind offshore (Prognose)", ["wind_offshore"], "#A9BFA2"),
 def fc_layer(keys):
     return L(f"""
         // Prognose (kumuliert: {' + '.join(keys)}), nur rechts vom letzten Ist-Wert
-        {MERGE}
         {GRID}
-        const a = mergeWeek(entity.attributes), KEYS = {json.dumps(keys)};
+        const a = entity.attributes, KEYS = {json.dumps(keys)};
         const g = makeGrid(a);
         const fut = g.fut.map(t => {{ const v = KEYS.map(k => fcVal(k, t)); return [t * 1000, v.every(x => x === null) ? null : v.reduce((s, x) => s + Math.max(0, x ?? 0), 0) / 1000]; }});
         return g.ts.map(t => [t * 1000, null]).concat(fut);
     """)
 
 FC_LOAD = L(f"""
-    {MERGE}
-    {GRID}
-    const a = mergeWeek(entity.attributes);
+        {GRID}
+    const a = entity.attributes;
     const g = makeGrid(a);
     return g.ts.map(t => [t * 1000, null]).concat(g.fut.map(t => {{ const v = fcVal('load', t); return [t * 1000, v === null ? null : v / 1000]; }}));
 """)
@@ -121,38 +90,27 @@ TOOLTIP = L("""
 """)
 
 def donut_gen(keys):
-    if keys == ["*"]:
-        sel = f"gen.filter(q => !{NAMED}.includes(q.name))"
-    else:
-        sel = f"gen.filter(q => {json.dumps(keys)}.includes(q.name))"
     return L(f"""
-        const a = entity.attributes;
-        const gen = a.production_types.filter(q => {FILTER});
-        for (let i = a.unix_seconds.length - 1; i >= 0; i--) {{
-          if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, {sel}.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-        }}
-        return [];
+        const d = entity.attributes.details;
+        if (!d || !d.quellen) return [];
+        const q = d.quellen.filter(x => {json.dumps(keys)}.includes(x.key));
+        return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
     """)
 
 def lcoe_gen(key):
+    # LCOE des Mixes je Viertelstunde – berechnet in src/dene/strommix.py (lcoe_zeitreihe)
     return L(f"""
-        {HOURLY}
-        const par = hass.states['sensor.lcoe_parameter'];
-        if (!par || !par.attributes.{key}) return [];
-        {MERGE}
-        const L = par.attributes.{key}, a = mergeWeek(entity.attributes);
-        return clean(a.unix_seconds.map((t, i) => {{
-          let w = 0, s = 0;
-          a.production_types.forEach(p => {{ const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) {{ w += v * c; s += v; }} }});
-          return [t * 1000, s > 0 ? w / s : null];
-        }}));
+        const r = entity.attributes.lcoe;
+        if (!r || !r.unix_seconds) return [];
+        return r.unix_seconds.map((t, i) => [t * 1000, r.{key}[i]]).filter(d => d[1] !== null);
     """)
 
 def price_gen(future):
     cond = "d[0] >= now - 900" if future else "d[0] <= now + 900"
     return L(f"""
-        const a = entity.attributes, now = Date.now() / 1000;
-        return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && {cond}).map(d => [d[0] * 1000, d[1] / 10]);
+        const p = entity.attributes.preis, now = Date.now() / 1000;
+        if (!p || !p.unix_seconds) return [];
+        return p.unix_seconds.map((t, i) => [t, p.ct_kwh[i]]).filter(d => {cond}).map(d => [d[0] * 1000, d[1]]);
     """)
 
 D = "state_attr('sensor.lcoe_mix_aktuell', 'details')"
@@ -208,15 +166,15 @@ kpis = [
 ]
 
 # Reihenfolge: Linien zuerst, dann Ist-Schichten von oben nach unten, dann Prognose-Schichten von oben nach unten
-gen_series = [{"entity": "sensor.energy_charts_public_power", "name": "Last", "type": "line",
+gen_series = [{"entity": "sensor.dene_erzeugung", "name": "Last", "type": "line",
                "color": "#1B1F24", "stroke_width": 2, "data_generator": LOAD},
-              {"entity": "sensor.energy_charts_public_power", "name": "Last (Prognose)", "type": "line",
+              {"entity": "sensor.dene_erzeugung", "name": "Last (Prognose)", "type": "line",
                "color": "#1B1F24", "stroke_width": 2, "stroke_dash": 4, "data_generator": FC_LOAD}]
 for K in reversed(range(len(layers))):
     n, _, c = layers[K]
-    gen_series.append({"entity": "sensor.energy_charts_public_power", "name": n, "color": c, "data_generator": gen_layer(K)})
+    gen_series.append({"entity": "sensor.dene_erzeugung", "name": n, "color": c, "data_generator": gen_layer(K)})
 for n, keys, c in reversed(FC_LAYERS):
-    gen_series.append({"entity": "sensor.energy_charts_public_power", "name": n, "color": c, "opacity": 0.45, "data_generator": fc_layer(keys)})
+    gen_series.append({"entity": "sensor.dene_erzeugung", "name": n, "color": c, "opacity": 0.45, "data_generator": fc_layer(keys)})
 
 def _legend():
     parts = []
@@ -226,7 +184,7 @@ def _legend():
     return "  ·  ".join(parts) + "  ·  **—** Last\n\n<small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **gestrichelt** = Last-Prognose (Energy-Charts). Für konventionelle Kraftwerke gibt es keine Prognose – die Lücke zwischen Prognose-Flächen und Last decken Kohle, Gas, Biomasse, Importe usw.</small>\n"
 gen_legend = _legend()
 
-donut_series = [{"entity": "sensor.energy_charts_public_power", "name": n, "color": c, "data_generator": donut_gen(k)} for n, k, c in layers]
+donut_series = [{"entity": "sensor.lcoe_mix_aktuell", "name": n, "color": c, "data_generator": donut_gen(k)} for n, k, c in layers]
 
 donut_legend = L(f"""
     {{% set d = {D} %}}
@@ -268,7 +226,7 @@ price_legend = L("""
     <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in daten/parameter/lcoe.csv</small>
 """)
 
-pp = "sensor.energy_charts_public_power"
+pp = "sensor.dene_preis"
 _dash_tmp = {"title": "Strommix", "views": [{
     "title": "Strommix", "path": "strommix", "icon": "mdi:transmission-tower",
     "type": "sections", "max_columns": 2,
@@ -298,8 +256,8 @@ _dash_tmp = {"title": "Strommix", "views": [{
                  {"entity": pp, "name": "LCOE Max", "type": "area", "color": "#D3EBDD", "opacity": 1, "stroke_width": 0, "data_generator": lcoe_gen("lcoe_max")},
                  {"entity": pp, "name": "LCOE Min", "type": "area", "color": "#FFFFFF", "opacity": 1, "stroke_width": 0, "data_generator": lcoe_gen("lcoe_min")},
                  {"entity": pp, "name": "LCOE Mix (Ansatz)", "type": "line", "color": "#2E8B57", "stroke_width": 3, "data_generator": lcoe_gen("lcoe")},
-                 {"entity": "sensor.energy_charts_day_ahead", "name": "Börsenpreis", "type": "line", "color": "#6A4C93", "stroke_width": 2, "data_generator": price_gen(False)},
-                 {"entity": "sensor.energy_charts_day_ahead", "name": "Börsenpreis morgen", "type": "line", "color": "#6A4C93", "stroke_width": 2, "stroke_dash": 5, "data_generator": price_gen(True)},
+                 {"entity": "sensor.dene_preis", "name": "Börsenpreis", "type": "line", "color": "#6A4C93", "stroke_width": 2, "data_generator": price_gen(False)},
+                 {"entity": "sensor.dene_preis", "name": "Börsenpreis morgen", "type": "line", "color": "#6A4C93", "stroke_width": 2, "stroke_dash": 5, "data_generator": price_gen(True)},
              ]},
             {"type": "markdown", "grid_options": full, "content": price_legend}]},
         {"type": "grid", "column_span": 1, "cards": [
@@ -339,7 +297,8 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
 #   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #
-# Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
+# Datenquellen (homeassistant/packages/dene.yaml): sensor.dene_erzeugung, sensor.dene_preis, sensor.dene_prognose,
+#   sensor.lcoe_mix_aktuell – berechnet in Python (src/dene/), das Dashboard zeigt nur an
 # Voraussetzung: apexcharts-card (Marketplace)
 #
 # Technische Hinweise:

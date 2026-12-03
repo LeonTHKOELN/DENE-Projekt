@@ -1,0 +1,52 @@
+# Daten und Berechnungen aus den Python-Modulen (src/dene/)
+#
+# Home Assistant rechnet hier nichts selbst: Jeder Sensor ruft das Python-Modul
+# dene.homeassistant auf und übernimmt dessen JSON-Ausgabe als Attribute.
+#
+# Das Modul holt die Daten selbst von der Energy-Charts-API (mit Zwischenspeicher in
+# daten/roh/energy_charts/, höchstens eine Anfrage alle 30 s – siehe src/dene/energy_charts.py).
+# Nach einem Neustart dauert es daher einige Minuten, bis alle Daten (5 Tage, Prognosen) da sind.
+#
+# Zum Testen im Terminal:
+#   cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant strommix
+
+command_line:
+  - sensor:
+      name: DENE Strommix
+      unique_id: dene_strommix
+      # Kennzahlen: LCOE-Mix, Anteile, Börsenpreis, Liste aller Quellen; Attribut "abrufe" = Stand der API-Abfragen
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant strommix"
+      command_timeout: 90
+      scan_interval: 60
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [details, abrufe, letzter_abruf]
+
+  - sensor:
+      name: DENE Erzeugung
+      unique_id: dene_erzeugung
+      # Erzeugung je Quelle, letzte 5 Tage, nur vollständige Viertelstunden (Zustand = Anzahl Zeitpunkte)
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant erzeugung"
+      command_timeout: 90
+      scan_interval: 300
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [unix_seconds, production_types]
+
+  - sensor:
+      name: DENE Preis
+      unique_id: dene_preis
+      # Day-Ahead-Preis (ct/kWh) und LCOE des Mixes je Viertelstunde (ct/kWh)
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant preis"
+      command_timeout: 90
+      scan_interval: 300
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [preis, lcoe]
+
+  - sensor:
+      name: DENE Prognose
+      unique_id: dene_prognose
+      # Prognose Solar, Wind onshore/offshore, Last (MW)
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant prognose"
+      command_timeout: 90
+      scan_interval: 900
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [solar, wind_onshore, wind_offshore, last]

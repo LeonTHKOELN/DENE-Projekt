@@ -19,10 +19,11 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 
 | Thema | Beobachtung | Konsequenz |
 |:--|:--|:--|
-| Rate Limit | Standard ca. 2 Anfragen/min (Burst 4), Preis-Endpoint 2/min (Burst 2), dynamisch je Serverlast | Abrufintervalle 15 min / 1 h / 6 h; bei Neustarts kurz Fehlschläge möglich |
+| Rate Limit | Standard ca. 2 Anfragen/min (Burst 4), Preis-Endpoint 2/min (Burst 2), dynamisch je Serverlast | Python-Abruf mit Zwischenspeicher: höchstens 1 Anfrage je 30 s, nach HTTP 429 zwei Minuten Pause |
 | Abfragegröße | `/public_power` über ≥ 3 Tage lief wiederholt in Timeouts (> 60 s), 1–2 Tage nicht | Vortage in Stücken ≤ 2 Tage (E-05) |
 | Veröffentlichungsverzug | Ist-Erzeugung erscheint mit ca. 2 h Verzug | Dashboard zeigt „Stand“; für Echtzeitentscheidungen Prognosen nutzen |
-| Prüfwert EE-Anteil | erscheint später als die Erzeugungswerte | letzter verfügbarer Wert wird angezeigt |
+| Prüfwert EE-Anteil | erscheint später als die Erzeugungswerte | Wert zum selben Zeitpunkt wie die Kennzahlen |
+| Unterschiedlicher Veröffentlichungsverzug je Quelle | jüngste Viertelstunden unvollständig (z. B. Wind fehlt) | nur vollständige Viertelstunden werden ausgewertet (E-14) |
 | Zeitstempel | Unix-Sekunden (UTC), Beginn des Intervalls | Umrechnung in lokale Zeit im Frontend |
 | Fehlende Werte | `null` = noch nicht verfügbar | nicht interpoliert, sondern ausgelassen bzw. als 0 im Stapel |
 
@@ -33,6 +34,7 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 | 03.12.2026 | Abgleich aller Erzeugungsarten 10:30 Uhr mit energy-charts.info (Tooltip) | Übereinstimmung bis auf Rundung (< 0,05 GW je Quelle), z. B. Erdgas 19,207 GW ↔ 19,2 GW, Braunkohle 12,163 ↔ 12,2 GW |
 | 03.12.2026 | Plausibilität Gesamterzeugung vs. Last | Last liegt meist 5–15 GW über der öffentlichen Nettoerzeugung (Importe, industrielle Eigenerzeugung), nachts zeitweise darunter (Export) – plausibel |
 | 01.12.2026 | Abgleich Kurvenform mit energy-charts.info | Unterschiede nur durch Stapelreihenfolge und Mittelung → Reihenfolge und 15-min-Auflösung angeglichen |
+| 03.12.2026 | Eigener EE-Anteil vs. Prüfwert (13:15 Uhr) | **Abweichung** 14,9 % ↔ 26,3 %: unvollständige letzte Viertelstunde → behoben durch E-14 |
 | laufend | Eigener EE-Anteil vs. Prüfwert Energy-Charts | in der KPI-Kachel sichtbar |
 | laufend | LCOE-Excel: Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden | automatisch in der GitHub-Aktion und in `tools/lcoe/test_*.py` |
 
@@ -40,6 +42,7 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 
 | Datum | Eintrag |
 |:--|:--|
+| 03.12.2026 | Abruf und Berechnung nach Python verlagert (`src/dene/`), Zwischenspeicher `daten/roh/energy_charts/` |
 | 03.12.2026 | LCOE-Stammdaten in `excel/lcoe_parameter.xlsx`; CSV wird automatisch erzeugt und geprüft |
 | 03.12.2026 | Prognose-Sensoren (Q-03) ergänzt |
 | 03.12.2026 | Validierung gegen energy-charts.info (siehe oben); Dunkelflaute mit Day-Ahead-Preisen bis ca. 994 EUR/MWh (16:45 Uhr) als Fallbeispiel für Merit-Order |

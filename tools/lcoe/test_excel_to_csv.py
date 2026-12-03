@@ -9,9 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("excel_to_csv", ROOT / "tools/lcoe/excel_to_csv.py")
 excel_to_csv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(excel_to_csv)
-spec2 = importlib.util.spec_from_file_location("read_lcoe", ROOT / "tools/lcoe/read_lcoe.py")
-read_lcoe = importlib.util.module_from_spec(spec2)
-spec2.loader.exec_module(read_lcoe)
+
+from dene.lcoe import parameter_lesen
 
 
 def test_repo_excel_is_valid_and_matches_csv(tmp_path):
@@ -20,7 +19,7 @@ def test_repo_excel_is_valid_and_matches_csv(tmp_path):
     assert errors == []
     out = tmp_path / "lcoe.csv"
     excel_to_csv.write_csv(rows, out)
-    assert read_lcoe.read_lcoe(out)["lcoe"] == read_lcoe.read_lcoe(ROOT / "daten/parameter/lcoe.csv")["lcoe"]
+    assert parameter_lesen(out).ansatz == parameter_lesen(ROOT / "daten/parameter/lcoe.csv").ansatz
 
 
 def test_invalid_values_are_rejected(tmp_path):

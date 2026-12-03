@@ -1,0 +1,21 @@
+# Führt bei jeder Änderung alle Tests aus (pytest). Ergebnis im Reiter "Actions":
+# grüner Haken = alles in Ordnung, rotes X = ein Test schlägt fehl (Details im Protokoll).
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4   # für den Test der Dashboard-Diagramme
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - run: pytest -q

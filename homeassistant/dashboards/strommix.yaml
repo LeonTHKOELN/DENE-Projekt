@@ -8,7 +8,8 @@
 #   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
 #   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
 #
-# Datenquellen (homeassistant/packages/): energy_charts.yaml, day_ahead.yaml, lcoe.yaml, strommix_kennzahlen.yaml
+# Datenquellen (homeassistant/packages/dene.yaml): sensor.dene_erzeugung, sensor.dene_preis, sensor.dene_prognose,
+#   sensor.lcoe_mix_aktuell – berechnet in Python (src/dene/), das Dashboard zeigt nur an
 # Voraussetzung: apexcharts-card (Marketplace)
 #
 # Technische Hinweise:
@@ -137,258 +138,238 @@ views:
         extend_to: false
         float_precision: 1
       series:
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Last
         type: line
         color: '#1B1F24'
         stroke_width: 2
-        data_generator: |
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), p = a.production_types.find(q => q.name === 'Load');
+        data_generator: |2
+              const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, p = a.production_types.find(q => q.name === 'Load');
           if (!p) return [];
           const g = makeGrid(a);
           return g.ts.map((t, i) => [t * 1000, p.data[i] === null ? null : p.data[i] / 1000]).concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Last (Prognose)
         type: line
         color: '#1B1F24'
         stroke_width: 2
         stroke_dash: 4
-        data_generator: |
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes);
+        data_generator: |2
+              const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes;
           const g = makeGrid(a);
           return g.ts.map(t => [t * 1000, null]).concat(g.fut.map(t => { const v = fcVal('load', t); return [t * 1000, v === null ? null : v / 1000]; }));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Solar
         color: '#F7D47E'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..14 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 14;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 14;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Wind onshore
         color: '#CFE2CA'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..13 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 13;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 13;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Wind offshore
         color: '#A9BFA2'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..12 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 12;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 12;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Müll
         color: '#6E5038'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..11 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 11;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 11;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Andere
         color: '#A99BCB'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..10 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 10;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 10;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Pumpspeicher
         color: '#5DADE2'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..9 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 9;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 9;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Speicherwasser
         color: '#C9D4F8'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..8 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 8;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 8;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Geothermie
         color: '#5A5AAE'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..7 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 7;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 7;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Erdgas
         color: '#F0AB7E'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..6 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 6;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 6;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Kohlegas
         color: '#E8D3A0'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..5 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 5;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 5;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Öl
         color: '#8E7C68'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..4 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 4;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 4;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Steinkohle
         color: '#555555'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..3 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 3;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 3;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Braunkohle
         color: '#A89888'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..2 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 2;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 2;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Biomasse
         color: '#5FAE5F'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..1 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 1;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 1;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Laufwasser
         color: '#3949C6'
         data_generator: |
           // Ist-Werte: kumulierte Summe der Schichten 0..0 von unten (Flächen wirken gestapelt), 15-min-Werte
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 0;
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, LAYERS = [["Hydro Run-of-River"], ["Biomass"], ["Fossil brown coal / lignite"], ["Fossil hard coal"], ["Fossil oil"], ["Fossil coal-derived gas"], ["Fossil gas"], ["Geothermal"], ["Hydro water reservoir"], ["Hydro pumped storage"], ["Others"], ["Waste"], ["Wind offshore"], ["Wind onshore"], ["Solar"]], K = 0;
           const g = makeGrid(a);
           const named = LAYERS.slice(0, K + 1).flat();
           const use = g.gen.filter(q => named.includes(q.name));
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Solar (Prognose)
         color: '#F7D47E'
         opacity: 0.45
         data_generator: |
           // Prognose (kumuliert: wind_offshore + wind_onshore + solar), nur rechts vom letzten Ist-Wert
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), KEYS = ["wind_offshore", "wind_onshore", "solar"];
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, KEYS = ["wind_offshore", "wind_onshore", "solar"];
           const g = makeGrid(a);
           const fut = g.fut.map(t => { const v = KEYS.map(k => fcVal(k, t)); return [t * 1000, v.every(x => x === null) ? null : v.reduce((s, x) => s + Math.max(0, x ?? 0), 0) / 1000]; });
           return g.ts.map(t => [t * 1000, null]).concat(fut);
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Wind onshore (Prognose)
         color: '#CFE2CA'
         opacity: 0.45
         data_generator: |
           // Prognose (kumuliert: wind_offshore + wind_onshore), nur rechts vom letzten Ist-Wert
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), KEYS = ["wind_offshore", "wind_onshore"];
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, KEYS = ["wind_offshore", "wind_onshore"];
           const g = makeGrid(a);
           const fut = g.fut.map(t => { const v = KEYS.map(k => fcVal(k, t)); return [t * 1000, v.every(x => x === null) ? null : v.reduce((s, x) => s + Math.max(0, x ?? 0), 0) / 1000]; });
           return g.ts.map(t => [t * 1000, null]).concat(fut);
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_erzeugung
         name: Wind offshore (Prognose)
         color: '#A9BFA2'
         opacity: 0.45
         data_generator: |
           // Prognose (kumuliert: wind_offshore), nur rechts vom letzten Ist-Wert
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const FC = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore", "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}; const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
-          const a = mergeWeek(entity.attributes), KEYS = ["wind_offshore"];
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes, KEYS = ["wind_offshore"];
           const g = makeGrid(a);
           const fut = g.fut.map(t => { const v = KEYS.map(k => fcVal(k, t)); return [t * 1000, v.every(x => x === null) ? null : v.reduce((s, x) => s + Math.max(0, x ?? 0), 0) / 1000]; });
           return g.ts.map(t => [t * 1000, null]).concat(fut);
@@ -423,73 +404,54 @@ views:
         unit: ct/kWh
         float_precision: 1
       series:
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.dene_preis
         name: LCOE Max
         type: area
         color: '#D3EBDD'
         opacity: 1
         stroke_width: 0
         data_generator: |
-          const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe_max) return [];
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const L = par.attributes.lcoe_max, a = mergeWeek(entity.attributes);
-          return clean(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_public_power
+          const r = entity.attributes.lcoe;
+          if (!r || !r.unix_seconds) return [];
+          return r.unix_seconds.map((t, i) => [t * 1000, r.lcoe_max[i]]).filter(d => d[1] !== null);
+      - entity: sensor.dene_preis
         name: LCOE Min
         type: area
         color: '#FFFFFF'
         opacity: 1
         stroke_width: 0
         data_generator: |
-          const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe_min) return [];
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const L = par.attributes.lcoe_min, a = mergeWeek(entity.attributes);
-          return clean(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_public_power
+          const r = entity.attributes.lcoe;
+          if (!r || !r.unix_seconds) return [];
+          return r.unix_seconds.map((t, i) => [t * 1000, r.lcoe_min[i]]).filter(d => d[1] !== null);
+      - entity: sensor.dene_preis
         name: LCOE Mix (Ansatz)
         type: line
         color: '#2E8B57'
         stroke_width: 3
         data_generator: |
-          const clean = (pts) => pts.filter(([t, v]) => v !== null);
-          const par = hass.states['sensor.lcoe_parameter'];
-          if (!par || !par.attributes.lcoe) return [];
-          const mergeWeek = (a) => { const ids = ['sensor.energy_charts_public_power_woche', 'sensor.energy_charts_public_power_vortag']; const srcs = ids.map(id => (hass.states[id] || {}).attributes).filter(h => h && h.unix_seconds && h.production_types && h.unix_seconds.length); srcs.push(a); const names = a.production_types.map(p => p.name); const ts = [], data = names.map(() => []); srcs.forEach((h, k) => { const lim = k < srcs.length - 1 ? srcs[k + 1].unix_seconds[0] : Infinity; const lo = ts.length ? ts[ts.length - 1] : -Infinity; const cols = names.map(n => { const p = h.production_types.find(q => q.name === n); return p ? p.data : null; }); h.unix_seconds.forEach((t, i) => { if (t <= lo || t >= lim) return; ts.push(t); cols.forEach((c, j) => data[j].push(c ? c[i] : null)); }); }); return { unix_seconds: ts, production_types: names.map((n, j) => ({ name: n, data: data[j] })) }; };
-          const L = par.attributes.lcoe, a = mergeWeek(entity.attributes);
-          return clean(a.unix_seconds.map((t, i) => {
-            let w = 0, s = 0;
-            a.production_types.forEach(p => { const c = L[p.name], v = p.data[i]; if (c !== undefined && v !== null && v > 0) { w += v * c; s += v; } });
-            return [t * 1000, s > 0 ? w / s : null];
-          }));
-      - entity: sensor.energy_charts_day_ahead
+          const r = entity.attributes.lcoe;
+          if (!r || !r.unix_seconds) return [];
+          return r.unix_seconds.map((t, i) => [t * 1000, r.lcoe[i]]).filter(d => d[1] !== null);
+      - entity: sensor.dene_preis
         name: Börsenpreis
         type: line
         color: '#6A4C93'
         stroke_width: 2
         data_generator: |
-          const a = entity.attributes, now = Date.now() / 1000;
-          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] <= now + 900).map(d => [d[0] * 1000, d[1] / 10]);
-      - entity: sensor.energy_charts_day_ahead
+          const p = entity.attributes.preis, now = Date.now() / 1000;
+          if (!p || !p.unix_seconds) return [];
+          return p.unix_seconds.map((t, i) => [t, p.ct_kwh[i]]).filter(d => d[0] <= now + 900).map(d => [d[0] * 1000, d[1]]);
+      - entity: sensor.dene_preis
         name: Börsenpreis morgen
         type: line
         color: '#6A4C93'
         stroke_width: 2
         stroke_dash: 5
         data_generator: |
-          const a = entity.attributes, now = Date.now() / 1000;
-          return a.unix_seconds.map((t, i) => [t, a.price[i]]).filter(d => d[1] !== null && d[0] >= now - 900).map(d => [d[0] * 1000, d[1] / 10]);
+          const p = entity.attributes.preis, now = Date.now() / 1000;
+          if (!p || !p.unix_seconds) return [];
+          return p.unix_seconds.map((t, i) => [t, p.ct_kwh[i]]).filter(d => d[0] >= now - 900).map(d => [d[0] * 1000, d[1]]);
     - type: markdown
       grid_options: *id001
       content: |
@@ -539,156 +501,126 @@ views:
         unit: GW
         float_precision: 1
       series:
-      - entity: sensor.energy_charts_public_power
+      - entity: sensor.lcoe_mix_aktuell
         name: Laufwasser
         color: '#3949C6'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Hydro Run-of-River"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Hydro Run-of-River"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Biomasse
         color: '#5FAE5F'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Biomass"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Biomass"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Braunkohle
         color: '#A89888'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil brown coal / lignite"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Fossil brown coal / lignite"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Steinkohle
         color: '#555555'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil hard coal"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Fossil hard coal"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Öl
         color: '#8E7C68'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil oil"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Fossil oil"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Kohlegas
         color: '#E8D3A0'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil coal-derived gas"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Fossil coal-derived gas"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Erdgas
         color: '#F0AB7E'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Fossil gas"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Fossil gas"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Geothermie
         color: '#5A5AAE'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Geothermal"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Geothermal"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Speicherwasser
         color: '#C9D4F8'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Hydro water reservoir"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Hydro water reservoir"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Pumpspeicher
         color: '#5DADE2'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Hydro pumped storage"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Hydro pumped storage"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Andere
         color: '#A99BCB'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Others"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Others"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Müll
         color: '#6E5038'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Waste"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Waste"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Wind offshore
         color: '#A9BFA2'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Wind offshore"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Wind offshore"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Wind onshore
         color: '#CFE2CA'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Wind onshore"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
-      - entity: sensor.energy_charts_public_power
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Wind onshore"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
+      - entity: sensor.lcoe_mix_aktuell
         name: Solar
         color: '#F7D47E'
         data_generator: |
-          const a = entity.attributes;
-          const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name));
-          for (let i = a.unix_seconds.length - 1; i >= 0; i--) {
-            if (gen.some(q => q.data[i] !== null)) return [[a.unix_seconds[i] * 1000, gen.filter(q => ["Solar"].includes(q.name)).reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]];
-          }
-          return [];
+          const d = entity.attributes.details;
+          if (!d || !d.quellen) return [];
+          const q = d.quellen.filter(x => ["Solar"].includes(x.key));
+          return [[Date.now(), q.reduce((s, x) => s + x.mw, 0) / 1000]];
     - type: markdown
       grid_options: *id001
       content: |

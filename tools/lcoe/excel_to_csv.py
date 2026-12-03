@@ -3,7 +3,7 @@
 
 Die Excel ist die einzige Stelle, an der LCOE-Werte gepflegt werden. Dieses Skript
 liest das Blatt "LCOE", prüft die Werte und schreibt die CSV, die Home Assistant
-(tools/lcoe/read_lcoe.py) und die Python-Module einlesen.
+und die Python-Module (src/dene/lcoe.py) einlesen.
 
 Aufruf:
     python3 tools/lcoe/excel_to_csv.py [excel_datei] [csv_datei]

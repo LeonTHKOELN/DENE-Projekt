@@ -38,8 +38,8 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 
 ### E-05 Vortage in mehreren kleinen Abfragen
 - **Kontext:** `/public_power` über ≥ 3 Tage lief in Timeouts.
-- **Entscheidung:** drei Sensoren (vor 4–3 Tagen, vorgestern, gestern+heute); Vortage nur alle 6 h.
-- **Folgen:** Das Dashboard führt die Stücke zusammen (`MERGE` in `tools/dashboard_strommix.py`); fehlt ein Stück, bleibt dort eine Lücke.
+- **Entscheidung:** drei Abfragen (vor 4–3 Tagen, vorgestern, gestern+heute); Vortage nur alle 6 h.
+- **Folgen:** `energy_charts.zusammenfuehren()` setzt die Stücke zusammen; fehlt ein Stück, bleibt dort eine Lücke.
 
 ### E-07 Gestapelte Flächen durch kumulierte Reihen
 - **Kontext:** Die apexcharts-card stapelt Flächen mit `data_generator` nicht zuverlässig.
@@ -51,10 +51,10 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 ### E-09 Dashboard wird erzeugt, nicht von Hand geschrieben
 - **Begründung:** 15 Erzeugungsarten × mehrere Karten – Farben, Reihenfolge und Zeitachsen müssen überall identisch sein. Eine Quelle der Wahrheit: `tools/dashboard_strommix.py`.
 
-### E-10 Rechenlogik vorerst in Home-Assistant-Templates (Übergang)
-- **Kontext:** AP8 verlangt, dass die Modelle als Python-Module in Home Assistant eingebunden werden; AP1–7 verlangen Python.
-- **Stand:** Kennzahlen werden derzeit in Jinja-Templates berechnet (schnell sichtbar, gut zum Prototyping).
-- **Plan:** Berechnungen in Python-Module überführen, die Streamlit (AP1–7) und Home Assistant (AP8) gemeinsam nutzen.
+### E-10 Rechenlogik in Python, Home Assistant zeigt nur an (umgesetzt 03.12.2026)
+- **Kontext:** AP8 verlangt, dass die Modelle als Python-Module in Home Assistant eingebunden werden; AP1–7 verlangen Python. Bis 03.12. rechneten Jinja-Templates und JavaScript im Dashboard – nicht testbar, schwer nachvollziehbar.
+- **Entscheidung:** Abruf und alle Berechnungen in `src/dene/`; Home Assistant ruft `python3 -m dene.homeassistant` über `command_line`-Sensoren auf. Nur Standardbibliothek, damit es ohne Zusatzpakete in Home Assistant läuft.
+- **Folgen:** Berechnungen sind mit `pytest` geprüft; Streamlit und Auswertungen können dieselben Module nutzen. Die alten REST-Sensoren `sensor.energy_charts_*` und `sensor.lcoe_parameter` entfallen.
 
 ### E-11 LCOE-Stammdaten in Excel, CSV als Schnittstelle
 - **Begründung:** Excel ist für das Team am einfachsten zu pflegen; Home Assistant liest CSV. Die GitHub-Aktion erzeugt die CSV und prüft die Werte – keine Abschreibfehler, Quelle ist Pflicht.
@@ -68,3 +68,8 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Begründung:** Module hängen über AP-Grenzen zusammen (die Optimierung in AP7 nutzt die Kostenfunktion aus AP6) – AP-Ordner für Code würden zu Querverweisen führen. Für die Abgabe ist dagegen die Zuordnung zum AP wichtig.
 - **Namen:** Standardordner englisch (`src`, `tests`, `docs`), damit Werkzeuge sie finden; Fachliches deutsch.
 - **Dashboards:** Liste in `homeassistant/dashboards.yaml` im Repo, damit weitere Dashboards ohne Änderung an `configuration.yaml` hinzukommen.
+
+### E-14 Nur vollständige Viertelstunden auswerten
+- **Kontext:** 03.12.2026, 13:15 Uhr: Dashboard zeigte 14,9 % Erneuerbare, Prüfwert von Energy-Charts 26,3 %. Ursache: Energy-Charts veröffentlicht Erzeugungsarten unterschiedlich schnell; für die jüngste Viertelstunde lagen Kohle und Gas vor, Wind noch nicht – fehlender Wind wurde als 0 gezählt.
+- **Entscheidung:** Kennzahlen, LCOE-Zeitreihe und Erzeugungsdiagramm enden an der letzten Viertelstunde, in der alle Erzeugungsarten gemeldet sind (`strommix.letzter_vollstaendiger_index`). Arten ohne einen einzigen Wert im Zeitraum werden dabei ignoriert.
+- **Folgen:** Der „Stand“ liegt ggf. etwas weiter zurück, die Werte sind aber konsistent. Abgleich mit dem Prüfwert im Dashboard.

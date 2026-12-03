@@ -48,15 +48,10 @@ Bei uns läuft Home Assistant auf **Port 80** (`ha core info` zeigt `port: 80`):
    recorder:
      exclude:
        entities:
-         - sensor.energy_charts_public_power
-         - sensor.energy_charts_public_power_woche
-         - sensor.energy_charts_public_power_vortag
-         - sensor.energy_charts_day_ahead
-         - sensor.energy_charts_prognose_solar
-         - sensor.energy_charts_prognose_wind_onshore
-         - sensor.energy_charts_prognose_wind_offshore
-         - sensor.energy_charts_prognose_last
-         - sensor.lcoe_parameter
+         - sensor.dene_strommix
+         - sensor.dene_erzeugung
+         - sensor.dene_preis
+         - sensor.dene_prognose
          - sensor.lcoe_mix_aktuell
    ```
 4. Einmal neu starten. Danach bei Änderungen nur noch „Alle YAML-Konfigurationen neu laden“.
@@ -70,8 +65,9 @@ Bei uns läuft Home Assistant auf **Port 80** (`ha core info` zeigt `port: 80`):
 | Symptom | Ursache | Lösung |
 |:--|:--|:--|
 | „Verbindung abgelehnt“ | falscher Port oder Core startet noch | Port prüfen (`core info`), 1–2 min warten, ggf. `core restart` |
-| Diagramme „Loading…“ / Kacheln „Daten werden geladen“ | REST-Sensoren ohne Daten | Entwicklerwerkzeuge → Zustände prüfen; Protokoll: `ha core logs \| grep -i rest \| tail` |
-| `Timeout while fetching data` | API drosselt / Abfrage zu groß | nicht mehrfach neu starten, 15 min warten, dann YAML neu laden |
+| Diagramme „Loading…“ / Kacheln „Daten werden geladen“ | Zwischenspeicher noch leer (nach Neustart einige Minuten) oder API-Fehler | Entwicklerwerkzeuge → Zustände → `sensor.dene_strommix`, Attribut `abrufe`; im Terminal testen: `cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant strommix` |
+| In `abrufe` steht „HTTP 429“ | API drosselt | nichts tun – das Modul pausiert und versucht es selbst erneut |
+| Alte Sensoren `sensor.energy_charts_*` „nicht mehr bereitgestellt“ | seit 03.12. ersetzt durch `sensor.dene_*` | Einstellungen → Geräte & Dienste → Entitäten → markieren → Entfernen |
 | „Entity not available“ nach `git pull` | neue Sensoren noch nicht geladen | „Alle YAML-Konfigurationen neu laden“ |
 | Passwort vergessen | – | im VM-Fenster: `auth reset --interactive` (englische Tastatur: `-` liegt auf ß, y/z vertauscht) |
 | Neues Dashboard fehlt in der Seitenleiste | neue Dashboards werden nur beim Start geladen | Home Assistant neu starten |
