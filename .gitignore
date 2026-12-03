@@ -10,7 +10,7 @@ venv/
 
 # Rohdaten (Quelle + Abrufskript dokumentieren statt Daten einchecken)
 daten/roh/*
-!daten/roh/README.md
+
 
 # Editor / OS
 .vscode/

@@ -70,28 +70,24 @@ Ausführlich mit allen Sensoren und Abhängigkeiten: [docs/architektur.md](docs/
 
 ```
 DENE-Projekt/
-├── src/dene/          Python-Module – die Rechenlogik (AP1–AP7)
-│   ├── daten/           AP2  Datenabruf, Aufbereitung
-│   ├── lcoe/            AP1  Stromgestehungskosten, Merit-Order
-│   ├── last/            AP3  Basis-Lastprofil
-│   ├── komponenten/     AP4/5 PV, Batterie, Wärmepumpe, E-Auto, Heizstab
-│   ├── kosten/          AP6  Kostenfunktionen, § 14a
-│   └── optimierung/     AP7  Optimierungsmodell
-├── auswertungen/      Skripte und Grafiken je AP (ap1/ … ap7/)
-├── daten/
-│   ├── roh/             API-Abzüge (nicht im Git)
-│   ├── aufbereitet/     bereinigte Zeitreihen
-│   └── parameter/       lcoe.csv – automatisch aus excel/
+├── daten/parameter/   lcoe.csv – automatisch aus excel/
 ├── excel/             Excel-Modelle, z. B. LCOE-Stammdatei
 ├── homeassistant/     AP8: Sensoren, Dashboards, Hilfsskripte
-├── app/               Streamlit-Oberfläche
 ├── tools/             Generatoren und Konverter
 ├── tests/             automatische Tests
-├── docs/              Architektur, Datenlogbuch, Entscheidungen, Einrichtung
-└── abgabe/            Bericht und Präsentation
+└── docs/              Architektur, Datenlogbuch, Entscheidungen, Einrichtung
 ```
 
-Jeder Ordner hat ein kurzes README, das erklärt, was hineingehört.
+Ordner werden erst angelegt, wenn etwas hineinkommt. Dafür ist festgelegt, wohin es dann gehört:
+
+| Ordner (kommt später) | Inhalt |
+|:--|:--|
+| `src/dene/<modul>/` | Python-Module mit der Rechenlogik (AP1–AP7), z. B. `lcoe/`, `kosten/`, `optimierung/` |
+| `auswertungen/apN/` | Skripte und Grafiken je Arbeitspaket |
+| `daten/roh/` | API-Abzüge (nicht im Git) |
+| `daten/aufbereitet/` | bereinigte Zeitreihen, z. B. Jahresdatensatz |
+| `app/` | Streamlit-Oberfläche |
+| `abgabe/` | Bericht und Präsentation |
 
 **Was ändere ich wo?**
 
