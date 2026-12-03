@@ -61,3 +61,10 @@ def test_zusammenfuehren_neueres_teil_gewinnt():
     assert z["unix_seconds"] == [1, 2, 3]
     assert z["production_types"][0] == {"name": "Solar", "data": [10, 21, 30]}
     assert z["production_types"][1] == {"name": "Load", "data": [None, 5, 6]}
+
+
+def test_prognosen_current_hat_vorrang_day_ahead_fuellt_auf():
+    cur = {"unix_seconds": [1, 2], "forecast_values": [10, None]}
+    da = {"unix_seconds": [1, 2, 3], "forecast_values": [9, 20, 30]}
+    assert ec.prognosen_zusammenfuehren(cur, da) == {"unix_seconds": [1, 2, 3], "mw": [10, 20, 30]}
+    assert ec.prognosen_zusammenfuehren(None, None) == {"unix_seconds": [], "mw": []}

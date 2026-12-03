@@ -87,6 +87,10 @@ def standard_abfragen(heute: date) -> list[Abfrage]:
         Abfrage("prognose_wind_offshore", "/public_power_forecast", fc("wind_offshore", "current"), 3600),
         Abfrage("prognose_solar", "/public_power_forecast", fc("solar", "current"), 3600),
         Abfrage("prognose_last", "/public_power_forecast", fc("load", "day-ahead"), 3600),
+        # "current" reicht nur bis Ende des heutigen Tages -> für morgen zusätzlich die Day-Ahead-Prognose
+        Abfrage("prognose_wind_onshore_da", "/public_power_forecast", fc("wind_onshore", "day-ahead"), 3600),
+        Abfrage("prognose_wind_offshore_da", "/public_power_forecast", fc("wind_offshore", "day-ahead"), 3600),
+        Abfrage("prognose_solar_da", "/public_power_forecast", fc("solar", "day-ahead"), 3600),
         Abfrage("erzeugung_vortag", "/public_power", pp(-2, -2), 21600),
         Abfrage("erzeugung_woche", "/public_power", pp(-4, -3), 21600),
     ]
@@ -208,3 +212,19 @@ def zusammenfuehren(teile: list[dict | None]) -> dict:
     ts = sorted(werte)
     return {"unix_seconds": ts,
             "production_types": [{"name": n, "data": [werte[t].get(n) for t in ts]} for n in namen]}
+
+
+def prognosen_zusammenfuehren(aktuell: dict | None, day_ahead: dict | None) -> dict:
+    """Kombiniert zwei Prognosen: 'current' (genauer, nur heute) hat Vorrang, 'day-ahead' füllt den Rest.
+
+    Ergebnis: {'unix_seconds': [...], 'mw': [...]} – nur Zeitpunkte mit Wert.
+    """
+    werte: dict[int, float] = {}
+    for f in (day_ahead, aktuell):          # aktuell zuletzt -> überschreibt
+        if not f:
+            continue
+        for t, v in zip(f.get("unix_seconds", []), f.get("forecast_values", [])):
+            if v is not None:
+                werte[t] = v
+    ts = sorted(werte)
+    return {"unix_seconds": ts, "mw": [werte[t] for t in ts]}

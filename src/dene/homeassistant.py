@@ -69,9 +69,9 @@ def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | N
                 "lcoe": lcoe_zeitreihe(_erzeugung(sp, jetzt), parameter_lesen())}
     if befehl == "prognose":
         out = {"stand": "ok"}
-        for k in ("solar", "wind_onshore", "wind_offshore", "last"):
-            f = sp.daten(f"prognose_{k}") or {}
-            out[k] = {"unix_seconds": f.get("unix_seconds", []), "mw": f.get("forecast_values", [])}
+        for k in ("solar", "wind_onshore", "wind_offshore"):
+            out[k] = ec.prognosen_zusammenfuehren(sp.daten(f"prognose_{k}"), sp.daten(f"prognose_{k}_da"))
+        out["last"] = ec.prognosen_zusammenfuehren(None, sp.daten("prognose_last"))
         return out
     raise ValueError(f"unbekannter Befehl: {befehl} (strommix, erzeugung, preis, prognose)")
 

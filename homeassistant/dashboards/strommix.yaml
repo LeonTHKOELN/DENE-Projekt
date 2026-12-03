@@ -353,6 +353,15 @@ views:
           const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
           return past.concat(g.fut.map(t => [t * 1000, null]));
       - entity: sensor.dene_erzeugung
+        name: Residuallast (Prognose)
+        color: '#C8CCD2'
+        opacity: 0.6
+        data_generator: |
+          const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {}; const KEY = {solar: 'solar', wind_onshore: 'wind_onshore', wind_offshore: 'wind_offshore', load: 'last'}; const fcAttr = (k) => { const f = P[KEY[k]]; return f && f.unix_seconds && f.mw ? f : null; }; const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.mw[i]; }; const makeGrid = (a) => { const gen = a.production_types.filter(q => !/load|share|consumption|cross border/i.test(q.name)); let last = -1; gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); return { ts, fut, last, gen }; };
+          const a = entity.attributes;
+          const g = makeGrid(a);
+          return g.ts.map(t => [t * 1000, null]).concat(g.fut.map(t => { const v = fcVal('load', t); return [t * 1000, v === null ? null : v / 1000]; }));
+      - entity: sensor.dene_erzeugung
         name: Solar (Prognose)
         color: '#F7D47E'
         opacity: 0.45
@@ -479,7 +488,7 @@ views:
       content: |
         **Erneuerbar** <font color="#3949C6">■</font> Laufwasser  <font color="#5FAE5F">■</font> Biomasse  <font color="#5A5AAE">■</font> Geothermie  <font color="#C9D4F8">■</font> Speicherwasser  <font color="#A9BFA2">■</font> Wind offshore  <font color="#CFE2CA">■</font> Wind onshore  <font color="#F7D47E">■</font> Solar  ·  **Fossil** <font color="#A89888">■</font> Braunkohle  <font color="#555555">■</font> Steinkohle  <font color="#8E7C68">■</font> Öl  <font color="#E8D3A0">■</font> Kohlegas  <font color="#F0AB7E">■</font> Erdgas  ·  **Sonstige** <font color="#5DADE2">■</font> Pumpspeicher  <font color="#A99BCB">■</font> Andere  <font color="#6E5038">■</font> Müll  ·  **—** Last  ·  <font color="#4B5DAD">■</font> Pumpspeicher Verbrauch (negativ)
 
-        <small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **gestrichelt** = Last-Prognose (Energy-Charts). Für konventionelle Kraftwerke gibt es keine Prognose – die Lücke zwischen Prognose-Flächen und Last decken Kohle, Gas, Biomasse, Importe usw.</small>
+        <small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **grau** = Residuallast (Last-Prognose minus Wind und Solar) – diesen Teil müssen Gas, Kohle, Biomasse, Speicher und Importe decken; für sie liefert Energy-Charts keine Prognose. **Gestrichelt** = Last-Prognose.</small>
     - type: markdown
       grid_options: *id001
       content: |

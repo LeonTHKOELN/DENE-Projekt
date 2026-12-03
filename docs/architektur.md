@@ -59,6 +59,7 @@ Tests liegen direkt daneben (`test_*.py`) und laufen mit `pytest -q` – auch au
 | `preis` | `/price?bzn=DE-LU` | vor 4 Tagen bis morgen | 15 min |
 | `prognose_wind_onshore`, `…_offshore`, `…_solar` | `/public_power_forecast` (current) | heute + morgen | 1 h |
 | `prognose_last` | `/public_power_forecast` (day-ahead) | heute + morgen | 1 h |
+| `prognose_wind_onshore_da`, `…_offshore_da`, `…_solar_da` | `/public_power_forecast` (day-ahead) | heute + morgen; füllt „current“ für morgen auf | 1 h |
 | `erzeugung_vortag` | `/public_power` | vorgestern | 6 h |
 | `erzeugung_woche` | `/public_power` | vor 4 bis vor 3 Tagen | 6 h |
 
