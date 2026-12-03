@@ -15,3 +15,6 @@ data/raw/
 .vscode/
 .idea/
 .DS_Store
+
+# Test-Cache
+.pytest_cache/

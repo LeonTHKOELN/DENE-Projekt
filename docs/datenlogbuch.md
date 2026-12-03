@@ -1,0 +1,47 @@
+# Datenlogbuch
+
+Lückenlose Dokumentation aller genutzten Daten (Anforderung AP1/AP2). Neue Einträge **oben** in der Chronik ergänzen.
+
+## Datenquellen
+
+| ID | Datensatz | Herausgeber | Zugriff | Auflösung | Einheit | Lizenz | Genutzt für |
+|:--|:--|:--|:--|:--|:--|:--|:--|
+| Q-01 | Öffentliche Nettostromerzeugung DE je Quelle, Last | Fraunhofer ISE, Energy-Charts | API `/public_power?country=de` | 15 min | MW | CC BY 4.0 | Erzeugungs-Chart, Strommix, LCOE-Mix |
+| Q-02 | Day-Ahead-Börsenpreis DE-LU | Energy-Charts (Daten der Strombörse) | API `/price?bzn=DE-LU` | 15 min | EUR/MWh | je Gebotszone, Feld `license_info` der API | Preis-Chart, KPI, später AP6 |
+| Q-03 | Prognose Solar, Wind onshore/offshore, Last | Energy-Charts | API `/public_power_forecast` | 15 min | MW | CC BY 4.0 | Prognose im Erzeugungs-Chart |
+| Q-04 | Anteil Erneuerbare an der Erzeugung | Energy-Charts | API `/public_power` (Reihe „Renewable share of generation“) | 15 min | % | CC BY 4.0 | Prüfwert für den eigenen EE-Anteil |
+| Q-05 | LCOE je Technologie (Neuanlagen, 2024) | Kost, C. et al., Fraunhofer ISE (2024): *Stromgestehungskosten Erneuerbare Energien* | PDF | – | ct/kWh | – | LCOE-Stammdaten |
+| Q-06 | Abgrenzung erneuerbarer Stromerzeugung (Pumpspeicher, biogener Abfallanteil) | AG Energiebilanzen; Umweltbundesamt (AGEE-Stat) | PDF | – | – | – | Zuordnung der Quellen zu Erneuerbar/Fossil/Sonstige |
+
+API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
+
+## Eigenschaften und Einschränkungen der Quellen
+
+| Thema | Beobachtung | Konsequenz |
+|:--|:--|:--|
+| Rate Limit | Standard ca. 2 Anfragen/min (Burst 4), Preis-Endpoint 2/min (Burst 2), dynamisch je Serverlast | Abrufintervalle 15 min / 1 h / 6 h; bei Neustarts kurz Fehlschläge möglich |
+| Abfragegröße | `/public_power` über ≥ 3 Tage lief wiederholt in Timeouts (> 60 s), 1–2 Tage nicht | Vortage in Stücken ≤ 2 Tage (E-05) |
+| Veröffentlichungsverzug | Ist-Erzeugung erscheint mit ca. 2 h Verzug | Dashboard zeigt „Stand“; für Echtzeitentscheidungen Prognosen nutzen |
+| Prüfwert EE-Anteil | erscheint später als die Erzeugungswerte | letzter verfügbarer Wert wird angezeigt |
+| Zeitstempel | Unix-Sekunden (UTC), Beginn des Intervalls | Umrechnung in lokale Zeit im Frontend |
+| Fehlende Werte | `null` = noch nicht verfügbar | nicht interpoliert, sondern ausgelassen bzw. als 0 im Stapel |
+
+## Prüfungen (Validierung)
+
+| Datum | Prüfung | Ergebnis |
+|:--|:--|:--|
+| 03.12.2026 | Abgleich aller Erzeugungsarten 10:30 Uhr mit energy-charts.info (Tooltip) | Übereinstimmung bis auf Rundung (< 0,05 GW je Quelle), z. B. Erdgas 19,207 GW ↔ 19,2 GW, Braunkohle 12,163 ↔ 12,2 GW |
+| 03.12.2026 | Plausibilität Gesamterzeugung vs. Last | Last liegt meist 5–15 GW über der öffentlichen Nettoerzeugung (Importe, industrielle Eigenerzeugung), nachts zeitweise darunter (Export) – plausibel |
+| 01.12.2026 | Abgleich Kurvenform mit energy-charts.info | Unterschiede nur durch Stapelreihenfolge und Mittelung → Reihenfolge und 15-min-Auflösung angeglichen |
+| laufend | Eigener EE-Anteil vs. Prüfwert Energy-Charts | in der KPI-Kachel sichtbar |
+| laufend | LCOE-Excel: Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden | automatisch in der GitHub-Aktion und in `tests/` |
+
+## Chronik
+
+| Datum | Eintrag |
+|:--|:--|
+| 03.12.2026 | LCOE-Stammdaten in `excel/lcoe_parameter.xlsx`; CSV wird automatisch erzeugt und geprüft |
+| 03.12.2026 | Prognose-Sensoren (Q-03) ergänzt |
+| 03.12.2026 | Validierung gegen energy-charts.info (siehe oben); Dunkelflaute mit Day-Ahead-Preisen bis ca. 994 EUR/MWh (16:45 Uhr) als Fallbeispiel für Merit-Order |
+| 01.12.2026 | Vortage in zwei kleine Abfragen geteilt (Timeouts bei ≥ 3 Tagen) |
+| 01.12.2026 | Erster Abruf Q-01, Q-02 über REST-Sensoren in Home Assistant |
