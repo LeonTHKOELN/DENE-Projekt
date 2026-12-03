@@ -76,18 +76,33 @@ FC_LOAD = L(f"""
 """)
 
 TOOLTIP = L("""
-    EVAL:function(val, { seriesIndex, dataPointIndex, w }) {
-      if (val === null || val === undefined) return '–';
-      const s = w.globals.series, n = w.globals.seriesNames;
-      const fmt = (v) => v.toFixed(1).replace('.', ',') + ' GW';
-      const nm = n[seriesIndex];
-      if (nm.startsWith('Last')) return fmt(val);
-      const grp = (x) => x.endsWith('(Prognose)');
-      const k = seriesIndex + 1;
-      const below = (k < n.length && grp(n[k]) === grp(nm) && !n[k].startsWith('Last')) ? (s[k][dataPointIndex] ?? 0) : 0;
-      return fmt(val - below);
+    EVAL:function({ series, dataPointIndex, w }) {
+      // Kompakter Tooltip: zwei Spalten, nur Werte > 0, damit alle Quellen in die Karte passen.
+      // Flächen sind kumuliert gespeichert -> Einzelwert = Wert minus Schicht darunter (gleiche Gruppe).
+      const n = w.globals.seriesNames, col = w.globals.colors, ist = (x) => x.endsWith('(Prognose)');
+      const rows = [];
+      n.forEach((nm, i) => {
+        const v = series[i][dataPointIndex];
+        if (v === null || v === undefined) return;
+        let val = v;
+        if (!nm.startsWith('Last')) {
+          const k = i + 1;
+          const below = (k < n.length && ist(n[k]) === ist(nm) && !n[k].startsWith('Last')) ? (series[k][dataPointIndex] ?? 0) : 0;
+          val = v - below;
+          if (val < 0.05) return;
+        }
+        rows.push('<div style="display:flex;gap:5px;align-items:center;white-space:nowrap">'
+          + '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + col[i] + '"></span>'
+          + '<span>' + nm + '</span><b style="margin-left:auto;padding-left:6px">' + val.toFixed(1).replace('.', ',') + ' GW</b></div>');
+      });
+      const x = w.globals.seriesX[0] ? w.globals.seriesX[0][dataPointIndex] : null;
+      const kopf = x ? new Date(x).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      return '<div style="padding:6px 8px;font-size:11px;line-height:1.4">'
+        + '<div style="font-weight:600;margin-bottom:3px">' + kopf + ' Uhr</div>'
+        + '<div style="display:grid;grid-template-columns:auto auto;column-gap:14px">' + rows.join('') + '</div></div>';
     }
 """)
+
 
 def donut_gen(keys):
     return L(f"""
@@ -240,7 +255,7 @@ _dash_tmp = {"title": "Strommix", "views": [{
              "graph_span": GRAPH_SPAN, "span": SPAN, "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
              "yaxis": [{"min": 0, "decimals": 0}],
              "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False}, "fill": {"type": "solid"},
-                             "tooltip": {"shared": True, "y": {"formatter": TOOLTIP}}},
+                             "tooltip": {"shared": True, "custom": TOOLTIP}},
              "all_series_config": {"type": "area", "opacity": 1, "stroke_width": 0, "extend_to": False, "float_precision": 1},
              "series": gen_series},
             {"type": "markdown", "grid_options": full, "content": Lit(gen_legend)}]},
