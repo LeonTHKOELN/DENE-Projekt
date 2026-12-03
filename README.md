@@ -26,6 +26,7 @@ Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm
 |---|---|
 | `homeassistant/packages/energy_charts.yaml` | REST-Sensor Stromerzeugung (`/public_power`) |
 | `homeassistant/packages/energy_charts_woche.yaml` | Zwei REST-Sensoren für die Vortage (vor 4–3 Tagen, vorgestern), alle 6 h – kleine Abfragen statt einer großen wegen API-Timeouts |
+| `homeassistant/packages/energy_charts_prognose.yaml` | Prognosen Solar, Wind onshore/offshore, Last (heute + morgen, stündlich) |
 | `homeassistant/packages/day_ahead.yaml` | REST-Sensor Day-Ahead-Preis (`/price`) |
 | `homeassistant/packages/lcoe.yaml` | Sensor, der `parameter/lcoe.csv` einliest |
 | `homeassistant/scripts/read_lcoe.py` | Liest die CSV (Excel-Format) und gibt JSON aus |
@@ -77,6 +78,10 @@ recorder:
       - sensor.energy_charts_public_power_woche
       - sensor.energy_charts_public_power_vortag
       - sensor.energy_charts_day_ahead
+      - sensor.energy_charts_prognose_solar
+      - sensor.energy_charts_prognose_wind_onshore
+      - sensor.energy_charts_prognose_wind_offshore
+      - sensor.energy_charts_prognose_last
       - sensor.lcoe_parameter
       - sensor.lcoe_mix_aktuell
 ```

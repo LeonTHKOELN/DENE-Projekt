@@ -47,35 +47,76 @@ SPAN = {"start": "day", "offset": "-4d"}   # gemeinsame Zeitachse für Erzeugung
 GRAPH_SPAN = "6d"                          # … bis morgen 24:00 (5 Tage + Day-Ahead morgen)
 DAYS = 5   # Anzeigezeitraum Erzeugungs-Chart in Tagen (Vortage aus energy_charts_woche.yaml)
 
+# Gemeinsames Zeitraster für Ist-Werte UND Prognose: alle Reihen des Erzeugungs-Charts liefern Werte
+# auf exakt denselben Zeitpunkten (fehlende = null). Nur so passen Tooltip und Flächen zusammen.
+FC_IDS = {"solar": "sensor.energy_charts_prognose_solar", "wind_onshore": "sensor.energy_charts_prognose_wind_onshore",
+          "wind_offshore": "sensor.energy_charts_prognose_wind_offshore", "load": "sensor.energy_charts_prognose_last"}
+GRID = ("const FC = " + json.dumps(FC_IDS) + "; "
+        "const fcAttr = (k) => { const f = (hass.states[FC[k]] || {}).attributes; return f && f.unix_seconds && f.forecast_values ? f : null; }; "
+        "const fcVal = (k, t) => { const f = fcAttr(k); if (!f) return null; const i = f.unix_seconds.indexOf(t); return i < 0 ? null : f.forecast_values[i]; }; "
+        "const makeGrid = (a) => { const gen = a.production_types.filter(q => " + FILTER + "); let last = -1; "
+        "gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); "
+        "const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; "
+        "const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); "
+        "return { ts, fut, last, gen }; };")
+
 def gen_layer(K):
     return L(f"""
-        // kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), 15-min-Werte
-        {HOURLY}
+        // Ist-Werte: kumulierte Summe der Schichten 0..{K} von unten (Flächen wirken gestapelt), 15-min-Werte
         {MERGE}
+        {GRID}
         const a = mergeWeek(entity.attributes), LAYERS = {LAYERS}, K = {K};
-        const gen = a.production_types.filter(q => {FILTER});
+        const g = makeGrid(a);
         const named = LAYERS.slice(0, K + 1).flat();
-        const use = named.includes('*') ? gen : gen.filter(q => named.includes(q.name));
-        const from = Date.now() / 1000 - ({DAYS} * 24 + 1) * 3600;
-        return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || gen.every(q => q.data[i] === null) ? null : use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]));
+        const use = g.gen.filter(q => named.includes(q.name));
+        const past = g.ts.map((t, i) => [t * 1000, use.reduce((s, q) => s + Math.max(0, q.data[i] ?? 0), 0) / 1000]);
+        return past.concat(g.fut.map(t => [t * 1000, null]));
     """)
 
 LOAD = L(f"""
-    {HOURLY}
     {MERGE}
+    {GRID}
     const a = mergeWeek(entity.attributes), p = a.production_types.find(q => q.name === 'Load');
     if (!p) return [];
-    const from = Date.now() / 1000 - ({DAYS} * 24 + 1) * 3600;
-    return clean(a.unix_seconds.map((t, i) => [t * 1000, t < from || p.data[i] === null ? null : p.data[i] / 1000]));
+    const g = makeGrid(a);
+    return g.ts.map((t, i) => [t * 1000, p.data[i] === null ? null : p.data[i] / 1000]).concat(g.fut.map(t => [t * 1000, null]));
+""")
+
+# Prognose: nur Wind offshore, Wind onshore, Solar (kumuliert, von unten) und Last – mehr bietet die API nicht
+FC_LAYERS = [("Wind offshore (Prognose)", ["wind_offshore"], "#A9BFA2"),
+             ("Wind onshore (Prognose)", ["wind_offshore", "wind_onshore"], "#CFE2CA"),
+             ("Solar (Prognose)", ["wind_offshore", "wind_onshore", "solar"], "#F7D47E")]
+
+def fc_layer(keys):
+    return L(f"""
+        // Prognose (kumuliert: {' + '.join(keys)}), nur rechts vom letzten Ist-Wert
+        {MERGE}
+        {GRID}
+        const a = mergeWeek(entity.attributes), KEYS = {json.dumps(keys)};
+        const g = makeGrid(a);
+        const fut = g.fut.map(t => {{ const v = KEYS.map(k => fcVal(k, t)); return [t * 1000, v.every(x => x === null) ? null : v.reduce((s, x) => s + Math.max(0, x ?? 0), 0) / 1000]; }});
+        return g.ts.map(t => [t * 1000, null]).concat(fut);
+    """)
+
+FC_LOAD = L(f"""
+    {MERGE}
+    {GRID}
+    const a = mergeWeek(entity.attributes);
+    const g = makeGrid(a);
+    return g.ts.map(t => [t * 1000, null]).concat(g.fut.map(t => {{ const v = fcVal('load', t); return [t * 1000, v === null ? null : v / 1000]; }}));
 """)
 
 TOOLTIP = L("""
     EVAL:function(val, { seriesIndex, dataPointIndex, w }) {
-      const s = w.globals.series;
-      if (val === null || val === undefined) return '';
-      if (seriesIndex === 0) return val.toFixed(1).replace('.', ',') + ' GW';
-      const below = seriesIndex < s.length - 1 ? s[seriesIndex + 1][dataPointIndex] : 0;
-      return (val - below).toFixed(1).replace('.', ',') + ' GW';
+      if (val === null || val === undefined) return '–';
+      const s = w.globals.series, n = w.globals.seriesNames;
+      const fmt = (v) => v.toFixed(1).replace('.', ',') + ' GW';
+      const nm = n[seriesIndex];
+      if (nm.startsWith('Last')) return fmt(val);
+      const grp = (x) => x.endsWith('(Prognose)');
+      const k = seriesIndex + 1;
+      const below = (k < n.length && grp(n[k]) === grp(nm) && !n[k].startsWith('Last')) ? (s[k][dataPointIndex] ?? 0) : 0;
+      return fmt(val - below);
     }
 """)
 
@@ -166,18 +207,23 @@ kpis = [
     """)},
 ]
 
+# Reihenfolge: Linien zuerst, dann Ist-Schichten von oben nach unten, dann Prognose-Schichten von oben nach unten
 gen_series = [{"entity": "sensor.energy_charts_public_power", "name": "Last", "type": "line",
-               "color": "#1B1F24", "stroke_width": 2, "data_generator": LOAD}]
+               "color": "#1B1F24", "stroke_width": 2, "data_generator": LOAD},
+              {"entity": "sensor.energy_charts_public_power", "name": "Last (Prognose)", "type": "line",
+               "color": "#1B1F24", "stroke_width": 2, "stroke_dash": 4, "data_generator": FC_LOAD}]
 for K in reversed(range(len(layers))):
     n, _, c = layers[K]
     gen_series.append({"entity": "sensor.energy_charts_public_power", "name": n, "color": c, "data_generator": gen_layer(K)})
+for n, keys, c in reversed(FC_LAYERS):
+    gen_series.append({"entity": "sensor.energy_charts_public_power", "name": n, "color": c, "opacity": 0.45, "data_generator": fc_layer(keys)})
 
 def _legend():
     parts = []
     for grp in ("Erneuerbar", "Fossil", "Sonstige"):
         items = "  ".join(f'<font color="{col}">■</font> {de}' for api, de, col, g in CATS if g == grp)
         parts.append(f"**{grp}** {items}")
-    return "  ·  ".join(parts) + "  ·  **—** Last\n"
+    return "  ·  ".join(parts) + "  ·  **—** Last\n\n<small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **gestrichelt** = Last-Prognose (Energy-Charts). Für konventionelle Kraftwerke gibt es keine Prognose – die Lücke zwischen Prognose-Flächen und Last decken Kohle, Gas, Biomasse, Importe usw.</small>\n"
 gen_legend = _legend()
 
 donut_series = [{"entity": "sensor.energy_charts_public_power", "name": n, "color": c, "data_generator": donut_gen(k)} for n, k, c in layers]
