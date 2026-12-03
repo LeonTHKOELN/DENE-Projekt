@@ -30,7 +30,7 @@ Alle 15 Erzeugungsarten der API haben eine Zeile:
 
 | Herkunft des Werts | Erzeugungsarten |
 |:--|:--|
-| direkt aus der Literatur | Wind onshore, Wind offshore, Braunkohle, Steinkohle, Laufwasser, Pumpspeicher (LCOS), Geothermie (nur Mittelwert) |
+| direkt aus der Literatur | Wind onshore, Wind offshore, Braunkohle, Steinkohle, Laufwasser, Pumpspeicher (LCOS), Geothermie (Spanne der Bestandsanlagen, Eyerer et al. 2017) |
 | gewichtet mit den Aufteilungsannahmen im Blatt Strommix | Solar (PV klein/groß/Freifläche), Erdgas (GuD/Gasturbine), Biomasse (Biogas/feste Biomasse) |
 | **Annahme** (Stellvertreter-Technologie, keine eigene Quelle) | Öl → Gasturbine, Kohlegas → Steinkohle, Speicherwasser → Laufwasser, Müll → feste Biomasse |
 | kein Wert | Andere (Sammelkategorie) |
