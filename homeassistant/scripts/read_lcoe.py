@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Liest die LCOE-Parameter aus parameter/lcoe.csv und gibt sie als JSON aus.
+"""Liest die LCOE-Parameter aus daten/parameter/lcoe.csv und gibt sie als JSON aus.
 
 Wird von Home Assistant (command_line-Sensor, siehe packages/lcoe.yaml) aufgerufen,
 kann aber auch eigenständig genutzt werden:

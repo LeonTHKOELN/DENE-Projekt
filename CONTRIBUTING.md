@@ -5,7 +5,8 @@
 1. **Änderungen nur im Repo**, nie direkt in Home Assistant. In Home Assistant wird nur `git pull` ausgeführt – sonst entstehen Konflikte.
 2. **Eine Quelle der Wahrheit je Inhalt:**
    - LCOE-Werte → `excel/lcoe_parameter.xlsx` (nicht die CSV)
-   - Dashboard → `tools/build_dashboard.py` (nicht das YAML)
+   - Rechenlogik → `src/dene/` (nicht in Home-Assistant-Templates oder Streamlit)
+   - Dashboards → `tools/dashboard_<name>.py` (nicht das YAML)
    - Begründungen → `docs/entscheidungen.md`
    - Daten und Prüfungen → `docs/datenlogbuch.md`
 3. **Excel ist binär:** GitHub kann gleichzeitige Änderungen nicht zusammenführen. Vor dem Bearbeiten im Teamchat kurz Bescheid geben („ich bin in der LCOE-Excel“).
@@ -31,8 +32,8 @@ Bei Excel-Änderungen immer die geänderten Zeilen in der Commit-Nachricht nenne
 ## Prüfen vor dem Push
 
 ```bash
-pytest -q tests
-python3 tools/build_dashboard.py   # nur wenn der Generator geändert wurde
+pytest -q
+python3 tools/dashboard_<name>.py   # nur wenn ein Dashboard-Generator geändert wurde
 ```
 
 ## Wo dokumentieren?
@@ -43,3 +44,5 @@ python3 tools/build_dashboard.py   # nur wenn der Generator geändert wurde
 | eine Methodik- oder Technikentscheidung getroffen | `docs/entscheidungen.md` (neue Nummer E-xx) |
 | einen Sensor hinzugefügt | `docs/architektur.md` (Tabelle Sensoren) + Kommentar in der YAML-Datei |
 | einen Abgleich / eine Validierung gemacht | `docs/datenlogbuch.md` (Prüfungen) |
+| ein neues Python-Modul geschrieben | Docstring im Modul + Test in `tests/test_<modul>.py` |
+| ein neues Dashboard angelegt | Eintrag in `homeassistant/dashboards.yaml` + Zeile in `homeassistant/README.md` |

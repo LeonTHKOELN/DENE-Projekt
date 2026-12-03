@@ -42,13 +42,7 @@ Bei uns läuft Home Assistant auf **Port 80** (`ha core info` zeigt `port: 80`):
      packages: !include_dir_named dene/homeassistant/packages
 
    lovelace:
-     dashboards:
-       dene-strommix:
-         mode: yaml
-         title: Strommix
-         icon: mdi:transmission-tower
-         show_in_sidebar: true
-         filename: dene/homeassistant/dashboards/strommix.yaml
+     dashboards: !include dene/homeassistant/dashboards.yaml
 
    # große Attribute nicht in der Datenbank speichern
    recorder:
@@ -65,7 +59,7 @@ Bei uns läuft Home Assistant auf **Port 80** (`ha core info` zeigt `port: 80`):
          - sensor.lcoe_parameter
          - sensor.lcoe_mix_aktuell
    ```
-4. Einmal neu starten, danach bei Änderungen nur noch „Alle YAML-Konfigurationen neu laden“.
+4. Einmal neu starten. Danach bei Änderungen nur noch „Alle YAML-Konfigurationen neu laden“.
 
 ## 5. Fernzugriff (Team, von überall)
 
@@ -80,4 +74,5 @@ Bei uns läuft Home Assistant auf **Port 80** (`ha core info` zeigt `port: 80`):
 | `Timeout while fetching data` | API drosselt / Abfrage zu groß | nicht mehrfach neu starten, 15 min warten, dann YAML neu laden |
 | „Entity not available“ nach `git pull` | neue Sensoren noch nicht geladen | „Alle YAML-Konfigurationen neu laden“ |
 | Passwort vergessen | – | im VM-Fenster: `auth reset --interactive` (englische Tastatur: `-` liegt auf ß, y/z vertauscht) |
+| Neues Dashboard fehlt in der Seitenleiste | neue Dashboards werden nur beim Start geladen | Home Assistant neu starten |
 | HACS-Fehler „does not work on 2026.11“ | HACS durch Marketplace ersetzt | Karten über Einstellungen → Marketplace installieren |

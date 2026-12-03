@@ -45,7 +45,7 @@ flowchart LR
     end
     subgraph GitHub
         ACT["GitHub-Aktion<br/>prüft Werte"]
-        CSV["parameter/lcoe.csv"]
+        CSV["daten/parameter/lcoe.csv"]
     end
     subgraph HA["Home Assistant"]
         REST["REST-Sensoren<br/>(packages/*.yaml)"]
@@ -70,29 +70,40 @@ Ausführlich mit allen Sensoren und Abhängigkeiten: [docs/architektur.md](docs/
 
 ```
 DENE-Projekt/
-├── README.md                  ← diese Datei: Überblick
-├── CONTRIBUTING.md            ← wie wir zusammenarbeiten (Branches, Excel, Commits)
-├── docs/                      ← Dokumentation
-│   ├── architektur.md         ← Datenfluss, Sensoren, Abhängigkeiten
-│   ├── datenlogbuch.md        ← alle Datenquellen, Abrufe, Prüfungen
-│   ├── entscheidungen.md      ← warum etwas so gelöst ist (Methodik, Technik)
-│   └── home-assistant-einrichtung.md  ← Installation, Netzwerk, Fernzugriff, Fehlersuche
-├── excel/
-│   └── lcoe_parameter.xlsx    ← STAMMDATEI LCOE – hier werden Werte gepflegt
-├── parameter/
-│   ├── lcoe.csv               ← automatisch aus der Excel erzeugt – nicht von Hand ändern
-│   └── README.md              ← Methodik und Grenzen der LCOE-Werte
-├── homeassistant/
-│   ├── packages/              ← Sensoren (Datenabruf und Berechnung)
-│   ├── dashboards/            ← Dashboard (erzeugt von tools/build_dashboard.py)
-│   ├── scripts/               ← Python-Hilfsskripte, die Home Assistant aufruft
-│   └── README.md              ← was welche Datei tut
-├── tools/                     ← Generatoren und Konverter (Python)
-├── tests/                     ← automatische Tests (pytest)
-└── .github/workflows/         ← GitHub-Aktion: Excel → CSV
+├── src/dene/          Python-Module – die Rechenlogik (AP1–AP7)
+│   ├── daten/           AP2  Datenabruf, Aufbereitung
+│   ├── lcoe/            AP1  Stromgestehungskosten, Merit-Order
+│   ├── last/            AP3  Basis-Lastprofil
+│   ├── komponenten/     AP4/5 PV, Batterie, Wärmepumpe, E-Auto, Heizstab
+│   ├── kosten/          AP6  Kostenfunktionen, § 14a
+│   └── optimierung/     AP7  Optimierungsmodell
+├── auswertungen/      Skripte und Grafiken je AP (ap1/ … ap7/)
+├── daten/
+│   ├── roh/             API-Abzüge (nicht im Git)
+│   ├── aufbereitet/     bereinigte Zeitreihen
+│   └── parameter/       lcoe.csv – automatisch aus excel/
+├── excel/             Excel-Modelle, z. B. LCOE-Stammdatei
+├── homeassistant/     AP8: Sensoren, Dashboards, Hilfsskripte
+├── app/               Streamlit-Oberfläche
+├── tools/             Generatoren und Konverter
+├── tests/             automatische Tests
+├── docs/              Architektur, Datenlogbuch, Entscheidungen, Einrichtung
+└── abgabe/            Bericht und Präsentation
 ```
 
-**Faustregel:** Werte ändern → `excel/` · Datenabruf/Berechnung ändern → `homeassistant/packages/` · Dashboard ändern → `tools/build_dashboard.py` (danach neu erzeugen) · Begründungen → `docs/entscheidungen.md`
+Jeder Ordner hat ein kurzes README, das erklärt, was hineingehört.
+
+**Was ändere ich wo?**
+
+| Ich will … | Datei |
+|:--|:--|
+| LCOE-Werte ändern | `excel/lcoe_parameter.xlsx` |
+| ein Modell programmieren | `src/dene/<modul>/` |
+| eine Grafik für den Bericht erzeugen | `auswertungen/apN/` |
+| einen Sensor ändern | `homeassistant/packages/` |
+| ein Dashboard ändern | `tools/dashboard_<name>.py`, danach ausführen |
+| ein neues Dashboard anlegen | Generator in `tools/` + Eintrag in `homeassistant/dashboards.yaml` |
+| eine Entscheidung begründen | `docs/entscheidungen.md` |
 
 ---
 
@@ -113,26 +124,22 @@ homeassistant:
   packages: !include_dir_named dene/homeassistant/packages
 
 lovelace:
-  dashboards:
-    dene-strommix:
-      mode: yaml
-      title: Strommix
-      icon: mdi:transmission-tower
-      show_in_sidebar: true
-      filename: dene/homeassistant/dashboards/strommix.yaml
+  dashboards: !include dene/homeassistant/dashboards.yaml
 ```
+
+Die Liste der Dashboards liegt damit im Repo – neue Dashboards kommen per `git pull` dazu (danach einmal neu starten).
 
 **Aktualisieren:** `cd /config/dene && git pull`, danach „Alle YAML-Konfigurationen neu laden“.
 
-**LCOE-Werte ändern:** `excel/lcoe_parameter.xlsx` herunterladen → bearbeiten → hochladen. Die CSV entsteht automatisch. Siehe [parameter/README.md](parameter/README.md).
+**LCOE-Werte ändern:** `excel/lcoe_parameter.xlsx` herunterladen → bearbeiten → hochladen. Die CSV entsteht automatisch. Siehe [daten/parameter/README.md](daten/parameter/README.md).
 
 **Lokal testen:**
 
 ```bash
-pip install openpyxl pyyaml pytest
-pytest -q tests
+pip install -r requirements.txt
+pytest -q
 python3 tools/excel_to_csv.py        # Excel → CSV
-python3 tools/build_dashboard.py     # Dashboard-YAML neu erzeugen
+python3 tools/dashboard_strommix.py     # Dashboard-YAML neu erzeugen
 ```
 
 ---
@@ -156,7 +163,7 @@ python3 tools/build_dashboard.py     # Dashboard-YAML neu erzeugen
 | [docs/datenlogbuch.md](docs/datenlogbuch.md) | Welche Daten, woher, wie geprüft? |
 | [docs/entscheidungen.md](docs/entscheidungen.md) | Warum Pumpspeicher nicht erneuerbar? Warum mehrere Vortages-Sensoren? … |
 | [docs/home-assistant-einrichtung.md](docs/home-assistant-einrichtung.md) | Installation, Netzwerk (Uni/zu Hause), Tailscale, Fehlersuche |
-| [parameter/README.md](parameter/README.md) | LCOE-Methodik, Formel, Grenzen |
+| [daten/parameter/README.md](daten/parameter/README.md) | LCOE-Methodik, Formel, Grenzen |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Arbeitsweise im Team |
 
 ---

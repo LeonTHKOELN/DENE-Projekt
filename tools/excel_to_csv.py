@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Erzeugt parameter/lcoe.csv aus der Excel-Stammdatei excel/lcoe_parameter.xlsx.
+"""Erzeugt daten/parameter/lcoe.csv aus der Excel-Stammdatei excel/lcoe_parameter.xlsx.
 
 Die Excel ist die einzige Stelle, an der LCOE-Werte gepflegt werden. Dieses Skript
 liest das Blatt "LCOE", prüft die Werte und schreibt die CSV, die Home Assistant
@@ -22,7 +22,7 @@ from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_XLSX = ROOT / "excel" / "lcoe_parameter.xlsx"
-DEFAULT_CSV = ROOT / "parameter" / "lcoe.csv"
+DEFAULT_CSV = ROOT / "daten" / "parameter" / "lcoe.csv"
 SHEET = "LCOE"
 COLUMNS = ["energy_charts_name", "kategorie", "lcoe_min_ct_kwh", "lcoe_max_ct_kwh",
            "lcoe_ansatz_ct_kwh", "quelle", "anmerkung"]

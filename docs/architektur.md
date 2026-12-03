@@ -6,7 +6,7 @@ Wie die Bausteine zusammenhängen – von der Datenquelle bis zur Karte im Dashb
 
 1. **Daten holen** – REST-Sensoren rufen die Energy-Charts-API ab und speichern die Antwort als Attribute.
 2. **Rechnen** – Template-Sensoren berechnen Kennzahlen (LCOE-Mix, EE-Anteil …). Die Rechenlogik steht in `homeassistant/packages/`.
-3. **Anzeigen** – Das Dashboard liest Sensoren und zeichnet sie. Es wird aus `tools/build_dashboard.py` erzeugt, damit Farben, Reihenfolge und Zeitachsen an einer Stelle definiert sind.
+3. **Anzeigen** – Das Dashboard liest Sensoren und zeichnet sie. Es wird aus `tools/dashboard_strommix.py` erzeugt, damit Farben, Reihenfolge und Zeitachsen an einer Stelle definiert sind.
 
 > Hinweis für AP8: Laut Projektbeschreibung sollen die Modelle später als **Python-Module** eingebunden werden. Die Berechnungen in den Template-Sensoren sind daher ein Prototyp; mittelfristig wandern sie in Python-Module (siehe [entscheidungen.md](entscheidungen.md), E-10).
 
@@ -29,7 +29,7 @@ flowchart TB
     end
 
     subgraph PARAM["LCOE-Parameter"]
-        X["excel/lcoe_parameter.xlsx"] -->|GitHub-Aktion| C["parameter/lcoe.csv"]
+        X["excel/lcoe_parameter.xlsx"] -->|GitHub-Aktion| C["daten/parameter/lcoe.csv"]
         C -->|read_lcoe.py · alle 5 min| L["sensor.lcoe_parameter"]
     end
 
@@ -71,7 +71,7 @@ flowchart TB
 | `sensor.energy_charts_public_power_woche` | `energy_charts_woche.yaml` | `/public_power` | 6 h | vor 4 bis vor 3 Tagen |
 | `sensor.energy_charts_day_ahead` | `day_ahead.yaml` | `/price` | 15 min | Day-Ahead-Preis DE-LU, vor 4 Tagen bis morgen |
 | `sensor.energy_charts_prognose_*` | `energy_charts_prognose.yaml` | `/public_power_forecast` | 1 h | Prognose Solar, Wind onshore/offshore, Last |
-| `sensor.lcoe_parameter` | `lcoe.yaml` | `parameter/lcoe.csv` | 5 min | LCOE Min/Ansatz/Max und Namen je Quelle |
+| `sensor.lcoe_parameter` | `lcoe.yaml` | `daten/parameter/lcoe.csv` | 5 min | LCOE Min/Ansatz/Max und Namen je Quelle |
 | `sensor.lcoe_mix_aktuell` | `strommix_kennzahlen.yaml` | berechnet | bei Änderung | LCOE des Mixes; Attribut `details` mit allen Kennzahlen und der Liste `quellen` |
 | `sensor.boersenpreis_aktuell` | `strommix_kennzahlen.yaml` | berechnet | minütlich | Preis der laufenden Viertelstunde in ct/kWh |
 | `sensor.boersenpreis_minus_lcoe_mix` | `strommix_kennzahlen.yaml` | berechnet | bei Änderung | Differenz in ct/kWh |
@@ -89,8 +89,10 @@ LCOE_Mix(t) = Σᵢ Pᵢ(t) · LCOEᵢ / Σᵢ Pᵢ(t)
 
 **Anteil Erneuerbare:** Σ Erzeugung erneuerbar / Σ öffentliche Nettoerzeugung. Zuordnung der Quellen und Begründung: [entscheidungen.md](entscheidungen.md), E-01 bis E-03.
 
-## Dashboard
+## Dashboards
 
-- Das YAML `homeassistant/dashboards/strommix.yaml` wird **erzeugt**: `python3 tools/build_dashboard.py`. Änderungen immer im Generator vornehmen.
+- Alle Dashboards stehen in `homeassistant/dashboards.yaml`; je Dashboard gibt es ein YAML in `homeassistant/dashboards/` und einen Generator `tools/dashboard_<name>.py`.
+
+- Das YAML `homeassistant/dashboards/strommix.yaml` wird **erzeugt**: `python3 tools/dashboard_strommix.py`. Änderungen immer im Generator vornehmen.
 - Im Generator stehen an einer Stelle: Reihenfolge und Farben der 15 Erzeugungsarten (`CATS`), gemeinsame Zeitachse (`SPAN`, `GRAPH_SPAN`), Zusammenführung der Vortages-Sensoren (`MERGE`), Zeitraster für Ist und Prognose (`GRID`).
 - Karten: `custom:apexcharts-card` (Marketplace) für Diagramme, eingebaute Markdown-Karten für Kacheln und Tabellen.

@@ -1,0 +1,15 @@
+# Liste aller Dashboards. Eingebunden in configuration.yaml über:
+#   lovelace:
+#     dashboards: !include dene/homeassistant/dashboards.yaml
+#
+# Neues Dashboard:
+#   1. Generator tools/dashboard_<name>.py anlegen (Vorlage: dashboard_strommix.py)
+#   2. Eintrag unten ergänzen – Schlüssel muss einen Bindestrich enthalten (Vorgabe von Home Assistant)
+#   3. In Home Assistant: git pull, danach einmal neu starten (neue Dashboards brauchen einen Neustart)
+
+dene-strommix:
+  mode: yaml
+  title: Strommix
+  icon: mdi:transmission-tower
+  show_in_sidebar: true
+  filename: dene/homeassistant/dashboards/strommix.yaml

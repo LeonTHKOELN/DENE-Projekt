@@ -256,7 +256,7 @@ kosten = L(f"""
     {{% endfor -%}}
     | **LCOE Strommix** | {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}** | {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}} | **{{{{ '%.2f' | format(d.lcoe_mix or 0) {F} }}}}**<br><small>Min {{{{ '%.2f' | format(d.lcoe_mix_min or 0) {F} }}}} · Max {{{{ '%.2f' | format(d.lcoe_mix_max or 0) {F} }}}}</small> |
 
-    <small>Fehlende Werte in parameter/lcoe.csv ergänzen. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{{{ '%.1f' | format(d.ohne_lcoe_anteil) {F} }}}} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
+    <small>Fehlende Werte in daten/parameter/lcoe.csv ergänzen. Quellen mit *fehlt* gehen noch nicht in den LCOE Strommix ein ({{{{ '%.1f' | format(d.ohne_lcoe_anteil) {F} }}}} % der Erzeugung). LCOE Min/Max des Mixes: gleiche Gewichtung mit den Min- bzw. Max-Werten.</small>
     {{% else %}}Daten werden geladen …{{% endif %}}
 """)
 
@@ -265,7 +265,7 @@ price_legend = L("""
 
     Über dem grünen Band decken die Markterlöse die Vollkosten neuer Anlagen für diesen Mix, darunter nicht. Der Börsenpreis folgt den Grenzkosten (Merit-Order), die LCOE sind Vollkosten von Neuanlagen – kein direkter Kostenvergleich.
 
-    <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in parameter/lcoe.csv</small>
+    <small>Daten: Energy-Charts (Fraunhofer ISE), CC BY 4.0 · LCOE: Fraunhofer ISE, Stromgestehungskosten Erneuerbare Energien, Juli 2024 · Werte in daten/parameter/lcoe.csv</small>
 """)
 
 pp = "sensor.energy_charts_public_power"
@@ -330,8 +330,8 @@ _dash_tmp["views"][0]["sections"] = [_kpi, _charts, _mix, _kosten]
 dash = _dash_tmp
 
 HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.12.2026
-# ERZEUGT von tools/build_dashboard.py – Änderungen bitte dort vornehmen und neu erzeugen:
-#   python3 tools/build_dashboard.py
+# ERZEUGT von tools/dashboard_strommix.py – Änderungen bitte dort vornehmen und neu erzeugen:
+#   python3 tools/dashboard_strommix.py
 #
 # Aufbau (Sections-Ansicht, 2 Spalten):
 #   1. KPI-Kacheln: LCOE des Mixes, Börsenpreis, Differenz, Anteil Erneuerbare

@@ -9,7 +9,8 @@ __pycache__/
 venv/
 
 # Rohdaten (Quelle + Abrufskript dokumentieren statt Daten einchecken)
-data/raw/
+daten/roh/*
+!daten/roh/README.md
 
 # Editor / OS
 .vscode/

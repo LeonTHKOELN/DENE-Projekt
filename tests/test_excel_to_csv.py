@@ -20,7 +20,7 @@ def test_repo_excel_is_valid_and_matches_csv(tmp_path):
     assert errors == []
     out = tmp_path / "lcoe.csv"
     excel_to_csv.write_csv(rows, out)
-    assert read_lcoe.read_lcoe(out)["lcoe"] == read_lcoe.read_lcoe(ROOT / "parameter/lcoe.csv")["lcoe"]
+    assert read_lcoe.read_lcoe(out)["lcoe"] == read_lcoe.read_lcoe(ROOT / "daten/parameter/lcoe.csv")["lcoe"]
 
 
 def test_invalid_values_are_rejected(tmp_path):

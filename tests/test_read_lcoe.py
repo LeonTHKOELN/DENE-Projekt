@@ -10,7 +10,7 @@ spec.loader.exec_module(read_lcoe)
 
 def test_repo_csv_is_valid():
     """Die gepflegte CSV muss fehlerfrei lesbar sein und plausible Werte enthalten."""
-    r = read_lcoe.read_lcoe(ROOT / "parameter/lcoe.csv")
+    r = read_lcoe.read_lcoe(ROOT / "daten/parameter/lcoe.csv")
     assert r["fehler"] == []
     assert r["n"] >= 1
     for name, ansatz in r["lcoe"].items():

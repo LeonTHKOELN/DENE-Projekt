@@ -39,7 +39,7 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 ### E-05 Vortage in mehreren kleinen Abfragen
 - **Kontext:** `/public_power` über ≥ 3 Tage lief in Timeouts.
 - **Entscheidung:** drei Sensoren (vor 4–3 Tagen, vorgestern, gestern+heute); Vortage nur alle 6 h.
-- **Folgen:** Das Dashboard führt die Stücke zusammen (`MERGE` in `tools/build_dashboard.py`); fehlt ein Stück, bleibt dort eine Lücke.
+- **Folgen:** Das Dashboard führt die Stücke zusammen (`MERGE` in `tools/dashboard_strommix.py`); fehlt ein Stück, bleibt dort eine Lücke.
 
 ### E-07 Gestapelte Flächen durch kumulierte Reihen
 - **Kontext:** Die apexcharts-card stapelt Flächen mit `data_generator` nicht zuverlässig.
@@ -49,7 +49,7 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Entscheidung:** Alle Reihen des Erzeugungs-Charts liefern Werte auf denselben Zeitpunkten (fehlende = `null`), sonst passen Tooltip-Werte nicht zu den Flächen.
 
 ### E-09 Dashboard wird erzeugt, nicht von Hand geschrieben
-- **Begründung:** 15 Erzeugungsarten × mehrere Karten – Farben, Reihenfolge und Zeitachsen müssen überall identisch sein. Eine Quelle der Wahrheit: `tools/build_dashboard.py`.
+- **Begründung:** 15 Erzeugungsarten × mehrere Karten – Farben, Reihenfolge und Zeitachsen müssen überall identisch sein. Eine Quelle der Wahrheit: `tools/dashboard_strommix.py`.
 
 ### E-10 Rechenlogik vorerst in Home-Assistant-Templates (Übergang)
 - **Kontext:** AP8 verlangt, dass die Modelle als Python-Module in Home Assistant eingebunden werden; AP1–7 verlangen Python.
@@ -62,3 +62,9 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 ### E-12 Erzeugungsdaten mit ca. 2 h Verzug
 - **Kontext:** Energy-Charts veröffentlicht Ist-Werte verzögert.
 - **Entscheidung:** „Stand“ wird überall angezeigt; Prognosen rechts von „jetzt“. Für die spätere Optimierung (AP7) Prognosen und Day-Ahead-Preise statt Ist-Daten verwenden.
+
+### E-13 Ordnerstruktur: Code nach Fachmodul, Auswertungen nach AP
+- **Entscheidung:** Rechenlogik in `src/dene/<modul>/`, Ergebnisse und Grafiken in `auswertungen/apN/`.
+- **Begründung:** Module hängen über AP-Grenzen zusammen (die Optimierung in AP7 nutzt die Kostenfunktion aus AP6) – AP-Ordner für Code würden zu Querverweisen führen. Für die Abgabe ist dagegen die Zuordnung zum AP wichtig.
+- **Namen:** Standardordner englisch (`src`, `tests`, `docs`), damit Werkzeuge sie finden; Fachliches deutsch.
+- **Dashboards:** Liste in `homeassistant/dashboards.yaml` im Repo, damit weitere Dashboards ohne Änderung an `configuration.yaml` hinzukommen.

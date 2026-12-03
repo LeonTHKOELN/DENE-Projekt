@@ -1,4 +1,4 @@
-# LCOE-Parameter (Stromgestehungskosten) aus parameter/lcoe.csv
+# LCOE-Parameter (Stromgestehungskosten) aus daten/parameter/lcoe.csv
 #
 # Die CSV ist die einzige Stelle, an der die Werte gepflegt werden
 # (Excel oder GitHub-Webeditor). Nach einer Änderung: git pull in /config/dene,
@@ -16,7 +16,7 @@ command_line:
   - sensor:
       name: LCOE Parameter
       unique_id: lcoe_parameter
-      command: "python3 /config/dene/homeassistant/scripts/read_lcoe.py /config/dene/parameter/lcoe.csv"
+      command: "python3 /config/dene/homeassistant/scripts/read_lcoe.py /config/dene/daten/parameter/lcoe.csv"
       value_template: "{{ value_json.n }}"
       json_attributes:
         - lcoe

@@ -1,0 +1,9 @@
+[project]
+name = "dene"
+version = "0.1.0"
+description = "Stromkostenoptimierung für Privathaushalte – Masterprojekt TH Köln"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

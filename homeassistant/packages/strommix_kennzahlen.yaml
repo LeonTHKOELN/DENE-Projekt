@@ -1,7 +1,7 @@
 # Kennzahlen zum aktuellen Strommix (für KPI-Kacheln, Kreisdiagramm-Legende und Kostentabelle)
 #
 # Quelle: sensor.energy_charts_public_power (letzte verfügbare Viertelstunde)
-#         sensor.lcoe_parameter            (parameter/lcoe.csv)
+#         sensor.lcoe_parameter            (daten/parameter/lcoe.csv)
 #         sensor.energy_charts_day_ahead   (Day-Ahead-Preis)
 #
 # sensor.lcoe_mix_aktuell           Zustand: LCOE des Mixes (ct/kWh)
