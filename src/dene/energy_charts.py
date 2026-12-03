@@ -83,14 +83,7 @@ def standard_abfragen(heute: date) -> list[Abfrage]:
     return [
         Abfrage("erzeugung_aktuell", "/public_power", pp(-1, 0), 900),
         Abfrage("preis", "/price", {"bzn": "DE-LU", "start": d(-4), "end": d(1)}, 900),
-        Abfrage("prognose_wind_onshore", "/public_power_forecast", fc("wind_onshore", "current"), 3600),
-        Abfrage("prognose_wind_offshore", "/public_power_forecast", fc("wind_offshore", "current"), 3600),
-        Abfrage("prognose_solar", "/public_power_forecast", fc("solar", "current"), 3600),
         Abfrage("prognose_last", "/public_power_forecast", fc("load", "day-ahead"), 3600),
-        # "current" reicht nur bis Ende des heutigen Tages -> für morgen zusätzlich die Day-Ahead-Prognose
-        Abfrage("prognose_wind_onshore_da", "/public_power_forecast", fc("wind_onshore", "day-ahead"), 3600),
-        Abfrage("prognose_wind_offshore_da", "/public_power_forecast", fc("wind_offshore", "day-ahead"), 3600),
-        Abfrage("prognose_solar_da", "/public_power_forecast", fc("solar", "day-ahead"), 3600),
         Abfrage("erzeugung_vortag", "/public_power", pp(-2, -2), 21600),
         Abfrage("erzeugung_woche", "/public_power", pp(-4, -3), 21600),
     ]

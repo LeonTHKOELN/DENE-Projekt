@@ -44,9 +44,9 @@ command_line:
   - sensor:
       name: DENE Prognose
       unique_id: dene_prognose
-      # Prognose Solar, Wind onshore/offshore, Last (MW)
+      # Lastprognose Day-Ahead (MW); Wind/Solar-Prognose vorerst nicht dargestellt (E-16)
       command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant prognose"
       command_timeout: 90
       scan_interval: 900
       value_template: "{{ value_json.stand }}"
-      json_attributes: [solar, wind_onshore, wind_offshore, last]
+      json_attributes: [last]

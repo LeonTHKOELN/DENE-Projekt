@@ -57,9 +57,7 @@ Tests liegen direkt daneben (`test_*.py`) und laufen mit `pytest -q` – auch au
 |:--|:--|:--|:--|
 | `erzeugung_aktuell` | `/public_power` | gestern + heute | 15 min |
 | `preis` | `/price?bzn=DE-LU` | vor 4 Tagen bis morgen | 15 min |
-| `prognose_wind_onshore`, `…_offshore`, `…_solar` | `/public_power_forecast` (current) | heute + morgen | 1 h |
 | `prognose_last` | `/public_power_forecast` (day-ahead) | heute + morgen | 1 h |
-| `prognose_wind_onshore_da`, `…_offshore_da`, `…_solar_da` | `/public_power_forecast` (day-ahead) | heute + morgen; füllt „current“ für morgen auf | 1 h |
 | `erzeugung_vortag` | `/public_power` | vorgestern | 6 h |
 | `erzeugung_woche` | `/public_power` | vor 4 bis vor 3 Tagen | 6 h |
 
@@ -72,7 +70,7 @@ Je Aufruf höchstens eine Anfrage, frühestens 30 s nach der letzten; nach HTTP 
 | `sensor.dene_strommix` | `packages/dene.yaml` | `details` (alle Kennzahlen + Liste `quellen`), `abrufe` (Stand der API-Abfragen) |
 | `sensor.dene_erzeugung` | `packages/dene.yaml` | `unix_seconds`, `production_types` – 5 Tage, nur vollständige Viertelstunden |
 | `sensor.dene_preis` | `packages/dene.yaml` | `preis` (ct/kWh), `lcoe` (Ansatz/Min/Max je Viertelstunde, ct/kWh) |
-| `sensor.dene_prognose` | `packages/dene.yaml` | `solar`, `wind_onshore`, `wind_offshore`, `last` (MW) |
+| `sensor.dene_prognose` | `packages/dene.yaml` | `last` – Lastprognose Day-Ahead (MW) |
 | `sensor.lcoe_mix_aktuell`, `…boersenpreis_aktuell`, `…boersenpreis_minus_lcoe_mix`, `…ee_anteil_aktuell` | `packages/strommix_kennzahlen.yaml` | einzelne Zahlen aus `details` – nur weitergereicht |
 
 ## Berechnungen

@@ -78,3 +78,8 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Kontext:** 03.12.2026, 13:15 Uhr: Dashboard zeigte 14,9 % Erneuerbare, Prüfwert von Energy-Charts 26,3 %. Ursache: Energy-Charts veröffentlicht Erzeugungsarten unterschiedlich schnell; für die jüngste Viertelstunde lagen Kohle und Gas vor, Wind noch nicht – fehlender Wind wurde als 0 gezählt.
 - **Entscheidung:** Kennzahlen, LCOE-Zeitreihe und Erzeugungsdiagramm enden an der letzten Viertelstunde, in der alle Erzeugungsarten gemeldet sind (`strommix.letzter_vollstaendiger_index`). Arten ohne einen einzigen Wert im Zeitraum werden dabei ignoriert.
 - **Folgen:** Der „Stand“ liegt ggf. etwas weiter zurück, die Werte sind aber konsistent. Abgleich mit dem Prüfwert im Dashboard.
+
+### E-16 Nur Lastprognose, keine Erzeugungsprognose (03.12.2026)
+- **Kontext:** Die Energy-Charts-API liefert Prognosen nur für Wind, Solar und Last; die „geplant“-Werte konventioneller Kraftwerke auf energy-charts.info sind über die API nicht verfügbar. Eine Prognose nur für Wind und Solar wirkte unvollständig.
+- **Entscheidung:** Im Dashboard wird nur die Lastprognose (Day-Ahead) gezeigt; Wind-, Solar- und Residuallast-Prognose sind entfernt.
+- **Folgen:** Weniger API-Abfragen. Für AP7 kann die Erzeugungsprognose wieder ergänzt werden (z. B. über ENTSO-E); der Code dafür liegt in der Git-Historie.

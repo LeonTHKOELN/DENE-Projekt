@@ -32,5 +32,5 @@ def test_alle_befehle_liefern_json(tmp_path):
     assert e["unix_seconds"][-1] == ts[-3]
     p = ausgabe("preis", sp, jetzt)
     assert p["preis"]["ct_kwh"][0] == 9.5 and p["lcoe"]["lcoe"]
-    assert ausgabe("prognose", sp, jetzt)["wind_onshore"]["mw"]
+    assert ausgabe("prognose", sp, jetzt)["last"]["mw"]
     json.dumps([s, e, p])

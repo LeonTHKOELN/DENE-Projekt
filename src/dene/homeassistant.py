@@ -5,7 +5,7 @@ Aufruf (aus homeassistant/packages/dene.yaml, im Repo-Ordner):
     PYTHONPATH=src python3 -m dene.homeassistant strommix     # Kennzahlen (jede Minute)
     PYTHONPATH=src python3 -m dene.homeassistant erzeugung    # Erzeugung letzte 5 Tage
     PYTHONPATH=src python3 -m dene.homeassistant preis        # Börsenpreis + LCOE-Zeitreihe
-    PYTHONPATH=src python3 -m dene.homeassistant prognose     # Prognose Wind, Solar, Last
+    PYTHONPATH=src python3 -m dene.homeassistant prognose     # Lastprognose (Day-Ahead)
 
 Jeder Aufruf aktualisiert zuerst höchstens eine veraltete API-Abfrage (siehe energy_charts.py)
 und rechnet dann mit dem Zwischenspeicher. Die Ausgabe ist immer gültiges JSON; das Feld
@@ -69,8 +69,6 @@ def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | N
                 "lcoe": lcoe_zeitreihe(_erzeugung(sp, jetzt), parameter_lesen())}
     if befehl == "prognose":
         out = {"stand": "ok"}
-        for k in ("solar", "wind_onshore", "wind_offshore"):
-            out[k] = ec.prognosen_zusammenfuehren(sp.daten(f"prognose_{k}"), sp.daten(f"prognose_{k}_da"))
         out["last"] = ec.prognosen_zusammenfuehren(None, sp.daten("prognose_last"))
         return out
     raise ValueError(f"unbekannter Befehl: {befehl} (strommix, erzeugung, preis, prognose)")

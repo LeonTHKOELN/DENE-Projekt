@@ -30,7 +30,7 @@ GRID = ("const P = (hass.states['sensor.dene_prognose'] || {}).attributes || {};
         "const makeGrid = (a) => { const gen = a.production_types.filter(q => " + FILTER + "); let last = -1; "
         "gen.forEach(q => q.data.forEach((v, i) => { if (v !== null && i > last) last = i; })); "
         "const ts = a.unix_seconds.slice(0, last + 1); const lastT = ts.length ? ts[ts.length - 1] : 0; "
-        "const fut = [...new Set(['solar', 'wind_onshore', 'wind_offshore', 'load'].flatMap(k => (fcAttr(k) || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); "
+        "const fut = [...new Set(((fcAttr('load') || {}).unix_seconds || []))].filter(t => t > lastT).sort((x, y) => x - y); "
         "return { ts, fut, last, gen }; };")
 
 def gen_layer(K):
@@ -52,21 +52,6 @@ LOAD = L(f"""
     const g = makeGrid(a);
     return g.ts.map((t, i) => [t * 1000, p.data[i] === null ? null : p.data[i] / 1000]).concat(g.fut.map(t => [t * 1000, null]));
 """)
-
-# Prognose: nur Wind offshore, Wind onshore, Solar (kumuliert, von unten) und Last – mehr bietet die API nicht
-FC_LAYERS = [("Wind offshore (Prognose)", ["wind_offshore"], "#A9BFA2"),
-             ("Wind onshore (Prognose)", ["wind_offshore", "wind_onshore"], "#CFE2CA"),
-             ("Solar (Prognose)", ["wind_offshore", "wind_onshore", "solar"], "#F7D47E")]
-
-def fc_layer(keys):
-    return L(f"""
-        // Prognose (kumuliert: {' + '.join(keys)}), nur rechts vom letzten Ist-Wert
-        {GRID}
-        const a = entity.attributes, KEYS = {json.dumps(keys)};
-        const g = makeGrid(a);
-        const fut = g.fut.map(t => {{ const v = KEYS.map(k => fcVal(k, t)); return [t * 1000, v.every(x => x === null) ? null : v.reduce((s, x) => s + Math.max(0, x ?? 0), 0) / 1000]; }});
-        return g.ts.map(t => [t * 1000, null]).concat(fut);
-    """)
 
 FC_LOAD = L(f"""
         {GRID}
@@ -180,7 +165,7 @@ kpis = [
     """)},
 ]
 
-# Reihenfolge: Linien zuerst, dann Ist-Schichten von oben nach unten, dann Prognose-Schichten von oben nach unten
+# Reihenfolge: Linien (Last, Last-Prognose) zuerst, dann Schichten von oben nach unten
 gen_series = [{"entity": "sensor.dene_erzeugung", "name": "Last", "type": "line",
                "color": "#1B1F24", "stroke_width": 2, "data_generator": LOAD},
               {"entity": "sensor.dene_erzeugung", "name": "Last (Prognose)", "type": "line",
@@ -188,18 +173,6 @@ gen_series = [{"entity": "sensor.dene_erzeugung", "name": "Last", "type": "line"
 for K in reversed(range(len(layers))):
     n, _, c = layers[K]
     gen_series.append({"entity": "sensor.dene_erzeugung", "name": n, "color": c, "data_generator": gen_layer(K)})
-# Residuallast (Prognose) = Last-Prognose minus Wind- und Solarprognose: der Teil, den konventionelle Kraftwerke,
-# Biomasse, Speicher und Importe decken müssen. Gezeichnet als Fläche bis zur Last-Prognose; der Tooltip zieht
-# die Wind-/Solarfläche darunter ab und zeigt so die Residuallast.
-FC_RESID = L(f"""
-    {GRID}
-    const a = entity.attributes;
-    const g = makeGrid(a);
-    return g.ts.map(t => [t * 1000, null]).concat(g.fut.map(t => {{ const v = fcVal('load', t); return [t * 1000, v === null ? null : v / 1000]; }}));
-""")
-gen_series.append({"entity": "sensor.dene_erzeugung", "name": "Residuallast (Prognose)", "color": "#C8CCD2", "opacity": 0.6, "data_generator": FC_RESID})
-for n, keys, c in reversed(FC_LAYERS):
-    gen_series.append({"entity": "sensor.dene_erzeugung", "name": n, "color": c, "opacity": 0.45, "data_generator": fc_layer(keys)})
 
 # Pumpspeicher-Verbrauch: Strom, den Pumpspeicher zum Hochpumpen aus dem Netz beziehen. Wie bei Energy-Charts
 # als negative Fläche unter der Nulllinie. Kein Teil der Erzeugung -> nicht in Anteilen und LCOE (src/dene/kategorien.py).
@@ -219,7 +192,7 @@ def _legend():
     for grp in ("Erneuerbar", "Fossil", "Sonstige"):
         items = "  ".join(f'<font color="{col}">■</font> {de}' for api, de, col, g in CATS if g == grp)
         parts.append(f"**{grp}** {items}")
-    return "  ·  ".join(parts) + "  ·  **—** Last  ·  <font color=\"" + PUMP_COLOR + "\">■</font> Pumpspeicher Verbrauch (negativ)\n\n<small>Rechts vom letzten Ist-Wert: **helle Flächen** = Prognose für Wind offshore, Wind onshore und Solar, **grau** = Residuallast (Last-Prognose minus Wind und Solar) – diesen Teil müssen Gas, Kohle, Biomasse, Speicher und Importe decken; für sie liefert Energy-Charts keine Prognose. **Gestrichelt** = Last-Prognose.</small>\n"
+    return "  ·  ".join(parts) + "  ·  **—** Last  ·  <font color=\"" + PUMP_COLOR + "\">■</font> Pumpspeicher Verbrauch (negativ)\n\n<small>Rechts vom letzten Ist-Wert: **gestrichelt** = Last-Prognose (Day-Ahead, Energy-Charts). Für die Erzeugung zeigen wir keine Prognose (E-16).</small>\n"
 gen_legend = _legend()
 
 donut_series = [{"entity": "sensor.lcoe_mix_aktuell", "name": n, "color": c, "data_generator": donut_gen(k)} for n, k, c in layers]
