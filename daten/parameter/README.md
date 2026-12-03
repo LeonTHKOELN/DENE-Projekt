@@ -23,7 +23,7 @@ Lokal geht es auch ohne GitHub-Aktion: `python3 tools/lcoe/excel_to_csv.py`
 | `kategorie` | deutsche Bezeichnung |
 | `lcoe_min_ct_kwh` / `lcoe_max_ct_kwh` | Spanne laut Quelle |
 | `lcoe_ansatz_ct_kwh` | **Wert, der gerechnet wird** = Mittelwert aus Min und Max (wie Blatt Strommix) |
-| `im_mix` | `ja`: geht in den LCOE des Mixes ein; `nein`: wird nur angezeigt (Pumpspeicher – Doppelzählung, Müll, Andere – wie in AP1) |
+| `im_mix` | `ja`: geht in den LCOE des Mixes ein; `nein`: wird nur angezeigt (Pumpspeicher – Doppelzählung; Müll und Kohlegas – Nebenprodukte; Andere – keine Grundlage) |
 | `quelle`, `anmerkung` | Herkunft und Annahmen – bei Änderungen bitte mitpflegen |
 
 Alle 15 Erzeugungsarten der API haben eine Zeile:
@@ -32,7 +32,7 @@ Alle 15 Erzeugungsarten der API haben eine Zeile:
 |:--|:--|
 | direkt aus der Literatur | Wind onshore, Wind offshore, Braunkohle, Steinkohle, Laufwasser, Pumpspeicher (LCOS), Geothermie (Spanne der Bestandsanlagen, Eyerer et al. 2017) |
 | gewichtet mit den Aufteilungsannahmen im Blatt Strommix | Solar (PV klein/groß/Freifläche), Erdgas (GuD/Gasturbine), Biomasse (Biogas/feste Biomasse) |
-| **Annahme** (Stellvertreter-Technologie, keine eigene Quelle) | Öl → Gasturbine, Kohlegas → Steinkohle, Speicherwasser → Laufwasser, Müll → feste Biomasse |
+| **Annahme** (Stellvertreter-Technologie, keine eigene Quelle) | Öl → Gasturbine, Kohlegas → Steinkohle (nicht im Mix), Speicherwasser → Laufwasser, Müll → feste Biomasse (nicht im Mix) |
 | kein Wert | Andere (Sammelkategorie) |
 
 Leerer Ansatzwert → Anzeige *fehlt*; `im_mix = nein` → Anzeige *nicht im Mix*. Beide gehen nicht in LCOE-Mix, Minimum und Maximum ein.

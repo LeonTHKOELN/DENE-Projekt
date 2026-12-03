@@ -29,10 +29,10 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Kontext:** Für Öl, Kohlegas, Speicherwasser und Müll gibt es in unseren Quellen keine eigenen LCOE; Pumpspeicher (LCOS) enthält den Ladestrom.
 - **Entscheidung (Blatt `LCOE_EnergyCharts`):**
   - Öl → Erdgas-Gasturbine (Spitzenlast, wenige Volllaststunden)
-  - Kohlegas → Steinkohle (Dampfkraftwerk, Gicht-/Kokereigas)
+  - Kohlegas → Größenordnung wie Steinkohle, aber **nicht im Mix** (Nebenprodukt der Stahlerzeugung, wie Müll; keine LCOE-Literatur vorhanden)
   - Speicherwasser → Laufwasser 5–50 MW (natürlicher Zufluss)
   - Geothermie → Spanne der Bestandsanlagen 14–32,5 ct/kWh, abgelesen aus Eyerer et al. (2017), Abb. 3.3 (Mittelwert laut Studie 23,2); Achtung: Bestandsanlagen 2007–2017, nominal, Zins 9,3 %
-  - Pumpspeicher, Müll, Andere → **nicht im Mix** (Doppelzählung bzw. Nebenprodukt bzw. keine Grundlage), wie im Blatt Strommix (AP1)
+  - Pumpspeicher, Müll, Kohlegas, Andere → **nicht im Mix** (Doppelzählung bzw. Nebenprodukt bzw. keine Grundlage), wie im Blatt Strommix (AP1)
 - **Folgen:** Die Stellvertreter sind als „Annahme“ gekennzeichnet; ihr Anteil an der Erzeugung ist klein (Öl, Kohlegas, Geothermie, Speicherwasser zusammen meist < 3 %), die Wirkung auf den LCOE-Mix daher gering – in AP7 als Sensitivität zeigen.
 
 ---
