@@ -1,64 +1,112 @@
-# DENE-Projekt – Stromkostenoptimierung (TH Köln, WiSe 2026/27)
+# DENE-Projekt – Stromkostenoptimierung für Privathaushalte
 
-Masterprojekt „Optimierung von Stromkosten unter flexiblen Tarifen, dynamischen Netzentgelten (§ 14a EnWG) und aktiver Verbrauchsflexibilität“ – Kohorte 1: Privathaushalte.
+Masterprojekt im Studiengang Wirtschaftsingenieurwesen, TH Köln, WiSe 2026/27 (Betreuung: Prof. Michael Freiburg)
+**„Optimierung von Stromkosten in der Bundesrepublik Deutschland unter flexiblen Tarifen, dynamischen Netzentgelten (EnWG § 14a) und aktiver Verbrauchsflexibilität“** – Kohorte 1: Privathaushalte (Ein-/Zweifamilienhaus).
 
-## Aktueller Stand
+> **In 30 Sekunden:** Live-Daten zu Stromerzeugung und Börsenpreis kommen von der Energy-Charts-API (Fraunhofer ISE) nach Home Assistant. Dort werden sie mit Stromgestehungskosten (LCOE) aus einer Excel-Stammdatei verrechnet und in einem Dashboard dargestellt. Alles, was gerechnet wird, ist in diesem Repo nachvollziehbar und getestet.
 
-Dashboard „Strommix“ in Home Assistant, Daten live über die Energy-Charts API:
+---
 
-Alle 15 Erzeugungsarten der API werden einzeln dargestellt (keine Sammelkategorien), in allen Karten mit derselben Farbe.
+## Inhalt
 
-1. **KPI-Kacheln** – Stromgestehungskosten (LCOE) des aktuellen Mixes, Börsenpreis, Differenz, Anteil Erneuerbare (mit Prüfwert „Renewable share of generation“ von Energy-Charts)
-2. **Erzeugung nach Quelle** – letzte 5 Tage in 15-min-Auflösung, Reihenfolge und Farben wie energy-charts.info, Last als Linie
-3. **Strommix jetzt** (Kreisdiagramm, gruppierte Legende) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
-4. **Börsenpreis vs. Stromgestehungskosten** – Day-Ahead-Preis gegen mixgewichtete LCOE mit Min–Max-Band, gestern bis morgen
+1. [Was das Repo heute kann](#was-das-repo-heute-kann)
+2. [Wie die Daten fließen](#wie-die-daten-fließen)
+3. [Ordnerstruktur](#ordnerstruktur)
+4. [Schnellstart](#schnellstart)
+5. [Bezug zu den Arbeitspaketen](#bezug-zu-den-arbeitspaketen)
+6. [Weiterführende Dokumentation](#weiterführende-dokumentation)
+7. [Quellen und Lizenz](#quellen-und-lizenz)
 
-LCOE-Werte werden in [`excel/lcoe_parameter.xlsx`](excel/lcoe_parameter.xlsx) gepflegt; daraus entsteht automatisch [`parameter/lcoe.csv`](parameter/lcoe.csv) – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md).
+---
+
+## Was das Repo heute kann
+
+Dashboard **„Strommix“** in Home Assistant:
+
+| Karte | Inhalt |
+|:--|:--|
+| KPI-Kacheln | LCOE des aktuellen Strommixes (mit Spanne), Day-Ahead-Börsenpreis, Differenz, Anteil Erneuerbare (mit Prüfwert von Energy-Charts) |
+| Erzeugung nach Quelle | alle 15 Erzeugungsarten einzeln, letzte 5 Tage, 15-min-Auflösung, Reihenfolge und Farben wie [energy-charts.info](https://www.energy-charts.info); rechts davon Prognose (Wind, Solar, Last) |
+| Börsenpreis vs. LCOE | gleiche Zeitachse wie die Erzeugung: Day-Ahead-Preis (inkl. morgen) gegen LCOE des Mixes mit Min–Max-Band |
+| Strommix jetzt | Kreisdiagramm und Tabelle nach Erneuerbar / Fossil / Sonstige |
+| Was kostet der aktuelle Mix? | LCOE Min/Ansatz/Max je Erzeugungsart und Beitrag zum Mix; fehlende Werte als *fehlt* markiert |
+
+**Validiert:** Die Erzeugungswerte stimmen mit energy-charts.info überein (Abgleich 03.12.2026, 10:30 Uhr, Abweichung nur durch Rundung) – siehe [Datenlogbuch](docs/datenlogbuch.md).
+
+---
+
+## Wie die Daten fließen
+
+```mermaid
+flowchart LR
+    subgraph Quellen
+        API["Energy-Charts API<br/>(Fraunhofer ISE)<br/>Erzeugung · Preis · Prognose"]
+        XLSX["excel/lcoe_parameter.xlsx<br/>LCOE-Stammdaten<br/>(von uns gepflegt)"]
+    end
+    subgraph GitHub
+        ACT["GitHub-Aktion<br/>prüft Werte"]
+        CSV["parameter/lcoe.csv"]
+    end
+    subgraph HA["Home Assistant"]
+        REST["REST-Sensoren<br/>(packages/*.yaml)"]
+        LCOE["sensor.lcoe_parameter"]
+        KZ["Kennzahlen-Sensoren<br/>(LCOE-Mix, EE-Anteil …)"]
+        DB["Dashboard Strommix"]
+    end
+    API -->|alle 15 min / 1 h / 6 h| REST
+    XLSX -->|Upload| ACT --> CSV
+    CSV -->|git pull| LCOE
+    REST --> KZ
+    LCOE --> KZ
+    REST --> DB
+    KZ --> DB
+```
+
+Ausführlich mit allen Sensoren und Abhängigkeiten: [docs/architektur.md](docs/architektur.md)
+
+---
+
+## Ordnerstruktur
 
 ```
-Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm im Dashboard
-(Fraunhofer ISE)        (alle 15 min)                       (apexcharts-card)
+DENE-Projekt/
+├── README.md                  ← diese Datei: Überblick
+├── CONTRIBUTING.md            ← wie wir zusammenarbeiten (Branches, Excel, Commits)
+├── docs/                      ← Dokumentation
+│   ├── architektur.md         ← Datenfluss, Sensoren, Abhängigkeiten
+│   ├── datenlogbuch.md        ← alle Datenquellen, Abrufe, Prüfungen
+│   ├── entscheidungen.md      ← warum etwas so gelöst ist (Methodik, Technik)
+│   └── home-assistant-einrichtung.md  ← Installation, Netzwerk, Fernzugriff, Fehlersuche
+├── excel/
+│   └── lcoe_parameter.xlsx    ← STAMMDATEI LCOE – hier werden Werte gepflegt
+├── parameter/
+│   ├── lcoe.csv               ← automatisch aus der Excel erzeugt – nicht von Hand ändern
+│   └── README.md              ← Methodik und Grenzen der LCOE-Werte
+├── homeassistant/
+│   ├── packages/              ← Sensoren (Datenabruf und Berechnung)
+│   ├── dashboards/            ← Dashboard (erzeugt von tools/build_dashboard.py)
+│   ├── scripts/               ← Python-Hilfsskripte, die Home Assistant aufruft
+│   └── README.md              ← was welche Datei tut
+├── tools/                     ← Generatoren und Konverter (Python)
+├── tests/                     ← automatische Tests (pytest)
+└── .github/workflows/         ← GitHub-Aktion: Excel → CSV
 ```
 
-## Dateien
+**Faustregel:** Werte ändern → `excel/` · Datenabruf/Berechnung ändern → `homeassistant/packages/` · Dashboard ändern → `tools/build_dashboard.py` (danach neu erzeugen) · Begründungen → `docs/entscheidungen.md`
 
-| Datei | Inhalt |
-|---|---|
-| `homeassistant/packages/energy_charts.yaml` | REST-Sensor Stromerzeugung (`/public_power`) |
-| `homeassistant/packages/energy_charts_woche.yaml` | Zwei REST-Sensoren für die Vortage (vor 4–3 Tagen, vorgestern), alle 6 h – kleine Abfragen statt einer großen wegen API-Timeouts |
-| `homeassistant/packages/energy_charts_prognose.yaml` | Prognosen Solar, Wind onshore/offshore, Last (heute + morgen, stündlich) |
-| `homeassistant/packages/day_ahead.yaml` | REST-Sensor Day-Ahead-Preis (`/price`) |
-| `homeassistant/packages/lcoe.yaml` | Sensor, der `parameter/lcoe.csv` einliest |
-| `homeassistant/scripts/read_lcoe.py` | Liest die CSV (Excel-Format) und gibt JSON aus |
-| `homeassistant/packages/strommix_kennzahlen.yaml` | Kennzahlen des aktuellen Mixes (LCOE, EE-Anteil, Börsenpreis, Differenz) |
-| `homeassistant/dashboards/strommix.yaml` | Dashboard – **erzeugt** von `tools/build_dashboard.py`, nicht von Hand ändern |
-| `tools/build_dashboard.py` | Erzeugt das Dashboard-YAML: `python3 tools/build_dashboard.py` |
-| `excel/lcoe_parameter.xlsx` | **Stammdatei** der Stromgestehungskosten je Erzeugungsart – hier werden Werte gepflegt |
-| `parameter/lcoe.csv` | Wird automatisch aus der Excel erzeugt (GitHub-Aktion bzw. `tools/excel_to_csv.py`) – nicht von Hand ändern |
-| `tools/excel_to_csv.py` | Prüft die Excel und schreibt die CSV |
-| `.github/workflows/lcoe-csv.yml` | GitHub-Aktion: erzeugt die CSV bei jeder Änderung der Excel |
-| `tests/` | Tests (`pytest`) |
+---
 
-## Einrichtung in Home Assistant
+## Schnellstart
 
-Getestet mit Home Assistant OS 18.4 in VirtualBox auf einem Intel-Mac.
-
-**0. Home Assistant installieren (macOS, Intel)**
-Offizielle Anleitung: <https://www.home-assistant.io/installation/macos> – Image „VirtualBox (Intel chip)“. In den VM-Einstellungen: EFI aktivieren, Netzwerk auf **Netzwerkbrücke** (WLAN). Mit NAT ist Home Assistant vom Mac aus nicht erreichbar. Danach im Browser die IP aus dem VM-Fenster mit `:8123` öffnen (z. B. `http://192.168.178.x:8123`).
-
-**1. apexcharts-card installieren**
-Einstellungen → **Marketplace** → „apexcharts-card“ suchen → installieren.
-(HACS läuft ab Home Assistant 2026.11 nicht mehr, es wurde durch den eingebauten Marketplace ersetzt.)
-
-**2. Repository nach Home Assistant holen**
-Add-on „Terminal & SSH“ installieren, starten und öffnen, dann einmalig ausführen:
+**Home Assistant einrichten:** siehe [docs/home-assistant-einrichtung.md](docs/home-assistant-einrichtung.md). Kurzfassung:
 
 ```bash
+# im Terminal-Add-on von Home Assistant
 cd /config
 git clone https://github.com/LeonTHKOELN/DENE-Projekt.git dene
 ```
 
-**3. `configuration.yaml` ergänzen**
+`configuration.yaml` ergänzen (Details in der Einrichtungsanleitung):
 
 ```yaml
 homeassistant:
@@ -72,45 +120,49 @@ lovelace:
       icon: mdi:transmission-tower
       show_in_sidebar: true
       filename: dene/homeassistant/dashboards/strommix.yaml
-
-# Die Wochendaten sind groß – nicht in der Datenbank speichern
-recorder:
-  exclude:
-    entities:
-      - sensor.energy_charts_public_power
-      - sensor.energy_charts_public_power_woche
-      - sensor.energy_charts_public_power_vortag
-      - sensor.energy_charts_day_ahead
-      - sensor.energy_charts_prognose_solar
-      - sensor.energy_charts_prognose_wind_onshore
-      - sensor.energy_charts_prognose_wind_offshore
-      - sensor.energy_charts_prognose_last
-      - sensor.lcoe_parameter
-      - sensor.lcoe_mix_aktuell
 ```
 
-Falls `homeassistant:` oder `recorder:` schon existieren, die Zeilen dort ergänzen statt doppelt anlegen.
+**Aktualisieren:** `cd /config/dene && git pull`, danach „Alle YAML-Konfigurationen neu laden“.
 
-**4. Home Assistant neu starten**
-Einstellungen → System → Neu starten. Danach erscheint „Strommix“ in der Seitenleiste.
+**LCOE-Werte ändern:** `excel/lcoe_parameter.xlsx` herunterladen → bearbeiten → hochladen. Die CSV entsteht automatisch. Siehe [parameter/README.md](parameter/README.md).
 
-**5. Prüfen**
-Entwicklerwerkzeuge → Zustände → `sensor.energy_charts_public_power`.
-Der Zustand ist die Anzahl der Zeitpunkte (> 0 = Daten sind da). Im Attribut `production_types` stehen die Namen der Erzeugungsarten. Bleibt eine Fläche im Diagramm leer, den Namen in `strommix.yaml` (`x.name === '...'`) an diese Schreibweise anpassen.
-
-## Aktualisieren und Zusammenarbeit
-
-Änderungen werden **nur im GitHub-Repo** gemacht (Branch + Pull Request), nie direkt in Home Assistant – sonst gibt es beim Aktualisieren Konflikte. In Home Assistant dann:
+**Lokal testen:**
 
 ```bash
-cd /config/dene && git pull
+pip install openpyxl pyyaml pytest
+pytest -q tests
+python3 tools/excel_to_csv.py        # Excel → CSV
+python3 tools/build_dashboard.py     # Dashboard-YAML neu erzeugen
 ```
 
-Danach Home Assistant neu starten (neue Sensoren) bzw. Dashboard neu laden (nur Diagramme geändert).
+---
 
-Fernzugriff fürs Team (z. B. aus der Uni): Home Assistant Cloud (Nabu Casa) oder Tailscale – noch nicht eingerichtet. Home Assistant ist nur erreichbar, solange der Host-Rechner läuft.
+## Bezug zu den Arbeitspaketen
 
-## Datenquelle und Lizenz
+| AP | Was dieses Repo heute beiträgt | Offen |
+|:--|:--|:--|
+| AP1 LCOE, § 14a, Strompreis | LCOE-Stammdaten mit Quellen, Vergleich Börsenpreis vs. LCOE des Mixes, Merit-Order-Beispiele aus Live-Daten | eigene LCOE-Berechnung (Annuitätenmethode), Netzentgelt-Excel, Strompreiszerlegung |
+| AP2 Daten | Abruf Erzeugung, Day-Ahead-Preis, Prognosen per API; Datenlogbuch begonnen | Jahresdatensatz (Datei), Lastprofile, Wetterdaten |
+| AP3–AP7 | – | Lastprofil, Szenarien, Flexibilität, Kostenfunktion, Optimierung (Python) |
+| AP8 Home Assistant | Dashboard-Gerüst, Datenanbindung, Repo-Workflow | Anlagen (PV, Batterie, WP, E-Auto, Heizstab), Optimierungsvorschläge, Python-Module einbinden |
 
-- Daten: [Energy-Charts](https://www.energy-charts.info), Fraunhofer ISE – Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), API-Dokumentation: <https://api.energy-charts.info>
-- Code: MIT-Lizenz, siehe `LICENSE`
+---
+
+## Weiterführende Dokumentation
+
+| Dokument | Wofür |
+|:--|:--|
+| [docs/architektur.md](docs/architektur.md) | Wie hängt alles zusammen? Welcher Sensor liefert was? |
+| [docs/datenlogbuch.md](docs/datenlogbuch.md) | Welche Daten, woher, wie geprüft? |
+| [docs/entscheidungen.md](docs/entscheidungen.md) | Warum Pumpspeicher nicht erneuerbar? Warum mehrere Vortages-Sensoren? … |
+| [docs/home-assistant-einrichtung.md](docs/home-assistant-einrichtung.md) | Installation, Netzwerk (Uni/zu Hause), Tailscale, Fehlersuche |
+| [parameter/README.md](parameter/README.md) | LCOE-Methodik, Formel, Grenzen |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Arbeitsweise im Team |
+
+---
+
+## Quellen und Lizenz
+
+- **Daten:** [Energy-Charts](https://www.energy-charts.info), Fraunhofer ISE – Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); API-Dokumentation: <https://api.energy-charts.info>
+- **LCOE-Startwerte:** Kost, C. et al. (2024): *Stromgestehungskosten Erneuerbare Energien*, Fraunhofer ISE – weitere Quellen je Zeile in der Excel
+- **Code:** MIT-Lizenz, siehe [LICENSE](LICENSE)
