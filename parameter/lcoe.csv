@@ -5,7 +5,7 @@ Wind offshore;Wind offshore;5,50;10,30;7,90;Fraunhofer ISE 2024, S. 3/19;
 Biomass;Biomasse;11,50;32,50;22,00;Fraunhofer ISE 2024, S. 3/19;Spanne feste Biomasse (11,5-23,5) und Biogas (20,2-32,5) zusammengefasst
 Fossil brown coal / lignite;Braunkohle;15,10;25,70;20,40;Fraunhofer ISE 2024, S. 3/19;
 Fossil hard coal;Steinkohle;17,30;29,30;23,30;Fraunhofer ISE 2024, S. 3;
-Fossil gas;Erdgas;10,90;18,10;14,50;Fraunhofer ISE 2024, S. 3/19;Annahme: Gasflotte als GuD, Gasturbine wäre 15,4-32,6
+Fossil gas;Erdgas;10,90;18,10;14,50;Fraunhofer ISE 2024, S. 3/19;Annahme: Gasflotte als GuD (Gasturbinen siehe Studie)
 Hydro Run-of-River;Laufwasser;;;;;nicht in der Studie - Wert ergänzen, sonst nicht gewichtet
 Hydro pumped storage;Pumpspeicher;;;;;Speicher, keine Primärerzeugung - bewusst leer
 Fossil oil;Öl;;;;;nicht in der Studie

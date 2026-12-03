@@ -13,7 +13,7 @@ Alle 15 Erzeugungsarten der API werden einzeln dargestellt (keine Sammelkategori
 3. **Strommix jetzt** (Kreisdiagramm, gruppierte Legende) und **„Was kostet der aktuelle Mix?“** (Beitrag jeder Quelle zum LCOE des Mixes)
 4. **Börsenpreis vs. Stromgestehungskosten** – Day-Ahead-Preis gegen mixgewichtete LCOE mit Min–Max-Band, gestern bis morgen
 
-LCOE-Werte in [`parameter/lcoe.csv`](parameter/lcoe.csv), editierbar in Excel oder GitHub – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md).
+LCOE-Werte werden in [`excel/lcoe_parameter.xlsx`](excel/lcoe_parameter.xlsx) gepflegt; daraus entsteht automatisch [`parameter/lcoe.csv`](parameter/lcoe.csv) – Details und Methodengrenzen in [`parameter/README.md`](parameter/README.md).
 
 ```
 Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm im Dashboard
@@ -33,7 +33,10 @@ Energy-Charts API  ──►  REST-Sensor in Home Assistant  ──►  Diagramm
 | `homeassistant/packages/strommix_kennzahlen.yaml` | Kennzahlen des aktuellen Mixes (LCOE, EE-Anteil, Börsenpreis, Differenz) |
 | `homeassistant/dashboards/strommix.yaml` | Dashboard – **erzeugt** von `tools/build_dashboard.py`, nicht von Hand ändern |
 | `tools/build_dashboard.py` | Erzeugt das Dashboard-YAML: `python3 tools/build_dashboard.py` |
-| `parameter/lcoe.csv` | Stromgestehungskosten je Erzeugungsart (Fraunhofer ISE 2024) |
+| `excel/lcoe_parameter.xlsx` | **Stammdatei** der Stromgestehungskosten je Erzeugungsart – hier werden Werte gepflegt |
+| `parameter/lcoe.csv` | Wird automatisch aus der Excel erzeugt (GitHub-Aktion bzw. `tools/excel_to_csv.py`) – nicht von Hand ändern |
+| `tools/excel_to_csv.py` | Prüft die Excel und schreibt die CSV |
+| `.github/workflows/lcoe-csv.yml` | GitHub-Aktion: erzeugt die CSV bei jeder Änderung der Excel |
 | `tests/` | Tests (`pytest`) |
 
 ## Einrichtung in Home Assistant

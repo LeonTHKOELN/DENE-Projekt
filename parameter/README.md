@@ -6,9 +6,14 @@ Wird im Home-Assistant-Dashboard für den Vergleich **Börsenpreis vs. Stromgest
 
 ### Bearbeiten
 
-- **Excel:** Datei öffnen, Werte ändern, als „CSV UTF-8 (Trennzeichen-getrennt)“ speichern. Semikolon und Dezimalkomma sind in Ordnung.
-- **GitHub:** Datei öffnen → Stift-Symbol → ändern → „Commit changes“.
-- Danach in Home Assistant: `cd /config/dene && git pull`. Der Sensor liest die Datei spätestens nach 5 Minuten neu ein.
+**Gepflegt wird nur noch die Excel-Datei [`excel/lcoe_parameter.xlsx`](../excel/lcoe_parameter.xlsx).** Die CSV wird daraus automatisch erzeugt – nicht mehr von Hand ändern.
+
+1. `excel/lcoe_parameter.xlsx` herunterladen, im Blatt „LCOE“ die blauen Zellen ändern (Anleitung im Blatt „Anleitung“).
+2. Auf GitHub hochladen: Ordner `excel/` → „Add file → Upload files“ → „Commit changes“.
+3. Die GitHub-Aktion „LCOE-CSV aus Excel“ prüft die Werte (Min ≤ Ansatz ≤ Max, 0–200 ct/kWh, Quelle vorhanden) und schreibt `parameter/lcoe.csv` (ca. 1 Minute, Reiter „Actions“). Bei Fehlern schlägt sie fehl und die CSV bleibt unverändert.
+4. In Home Assistant: `cd /config/dene && git pull` – der Sensor liest die Datei spätestens nach 5 Minuten neu ein.
+
+Lokal geht es auch ohne GitHub-Aktion: `python3 tools/excel_to_csv.py`
 
 ### Spalten
 

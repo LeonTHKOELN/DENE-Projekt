@@ -1,0 +1,38 @@
+# Erzeugt parameter/lcoe.csv automatisch, sobald excel/lcoe_parameter.xlsx geändert wird.
+# Ablauf: Excel hochladen -> diese Aktion prüft die Werte -> schreibt die CSV -> committet sie.
+# Bei ungültigen Werten (z. B. Min > Max, Wert ohne Quelle) schlägt die Aktion fehl und die CSV bleibt unverändert.
+name: LCOE-CSV aus Excel
+
+on:
+  push:
+    paths:
+      - excel/lcoe_parameter.xlsx
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  csv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openpyxl pytest
+      - name: CSV aus Excel erzeugen
+        run: python3 tools/excel_to_csv.py
+      - name: Tests
+        run: pytest -q tests
+      - name: CSV committen (falls geändert)
+        run: |
+          if git diff --quiet -- parameter/lcoe.csv; then
+            echo "CSV unverändert."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add parameter/lcoe.csv
+            git commit -m "LCOE-CSV automatisch aus excel/lcoe_parameter.xlsx erzeugt"
+            git push
+          fi
