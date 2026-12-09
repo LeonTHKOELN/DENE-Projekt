@@ -1,7 +1,8 @@
-# Erzeugt daten/parameter/lcoe.csv automatisch, sobald excel/Daten-Logbuch.xlsx geändert wird.
+# Erzeugt daten/parameter/lcoe.csv (Blatt LCOE_EnergyCharts) und daten/parameter/tarif.csv (Blatt Tarif_Export)
+# automatisch, sobald excel/Daten-Logbuch.xlsx geändert wird.
 # Ablauf: Excel hochladen -> diese Aktion prüft die Werte -> schreibt die CSV -> committet sie.
 # Bei ungültigen Werten (z. B. Min > Max, Wert ohne Quelle) schlägt die Aktion fehl und die CSV bleibt unverändert.
-name: LCOE-CSV aus Excel
+name: CSV aus Excel (LCOE + Tarif)
 
 on:
   push:
@@ -22,17 +23,19 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: CSV aus Excel erzeugen
-        run: python3 tools/lcoe/excel_to_csv.py
+        run: |
+          python3 tools/lcoe/excel_to_csv.py
+          python3 tools/tarif/excel_to_csv.py
       - name: Tests
         run: pytest -q
       - name: CSV committen (falls geändert)
         run: |
-          if git diff --quiet -- daten/parameter/lcoe.csv; then
+          if git diff --quiet -- daten/parameter/lcoe.csv daten/parameter/tarif.csv; then
             echo "CSV unverändert."
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add daten/parameter/lcoe.csv
-            git commit -m "LCOE-CSV automatisch aus excel/Daten-Logbuch.xlsx erzeugt"
+            git add daten/parameter/lcoe.csv daten/parameter/tarif.csv
+            git commit -m "CSV automatisch aus excel/Daten-Logbuch.xlsx erzeugt"
             git push
           fi

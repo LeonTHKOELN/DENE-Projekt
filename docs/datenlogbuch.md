@@ -42,6 +42,7 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 
 | Datum | Eintrag |
 |:--|:--|
+| 09.12.2026 | Excel des Teams übernommen (BDEW 2026, RheinNetz 2026); Blatt `Tarif_Export` ergänzt → `daten/parameter/tarif.csv`; Endkundenpreis-Sensor und Reiter „Strompreis“ (E-17) |
 | 03.12.2026 | Inhalte aus Abgabe_AP_1.docx in die Excel übertragen: Blätter Netzentgelt_StromNEV, Netzentgelt_14a, Strompreis_2026, Boerse_MeritOrder, Offene_Punkte; Quellen ergänzt |
 | 03.12.2026 | Abruf und Berechnung nach Python verlagert (`src/dene/`), Zwischenspeicher `daten/roh/energy_charts/` |
 | 03.12.2026 | LCOE für alle 15 Erzeugungsarten im Blatt `LCOE_EnergyCharts` der AP1-Excel (`excel/Daten-Logbuch.xlsx`), verknüpft mit `LCOE_ISE`/`Strommix`; CSV wird automatisch erzeugt und geprüft |

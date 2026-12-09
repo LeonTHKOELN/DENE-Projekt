@@ -1,0 +1,16 @@
+﻿schluessel;wert;quelle
+stromsteuer;2,05;BDEW (2026), Strompreisanalyse
+konzessionsabgabe;1,666;BDEW (2026), Durchschnitt
+p19_aufschlag;1,559;BDEW (2026)
+offshore_umlage;0,941;BDEW (2026)
+kwkg_umlage;0,446;BDEW (2026)
+lieferant_aufschlag;0,0;"ANNAHME – noch offen: aus einem realen dynamischen Tarif eintragen; 0 = nur Börsenpreis"
+netz_standard;3,78;RheinNetz (2026), PB 1
+netz_m3_nt;1,13;RheinNetz (2026), PB 3
+netz_m3_st;3,78;RheinNetz (2026), PB 3
+netz_m3_ht;6,64;RheinNetz (2026), PB 3
+ht_beginn;17:00;RheinNetz (2026), PB 3
+ht_ende;19:30;RheinNetz (2026), PB 3
+nt_beginn;23:45;RheinNetz (2026), PB 3
+nt_ende;05:45;RheinNetz (2026), PB 3
+mwst;0,19;gesetzlich (19 %)

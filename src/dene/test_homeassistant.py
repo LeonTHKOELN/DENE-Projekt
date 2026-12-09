@@ -33,4 +33,8 @@ def test_alle_befehle_liefern_json(tmp_path):
     p = ausgabe("preis", sp, jetzt)
     assert p["preis"]["ct_kwh"][0] == 9.5 and p["lcoe"]["lcoe"]
     assert ausgabe("prognose", sp, jetzt)["last"]["mw"]
-    json.dumps([s, e, p])
+    k = ausgabe("endkundenpreis", sp, jetzt)
+    assert k["standard"]["gesamt"] and k["modul3"]["gesamt"]
+    assert k["kennzahlen"]["modul3"]["jetzt_stufe"] == "ST"          # 13:00 Uhr
+    assert k["kennzahlen"]["ersparnis_modul3_jetzt"] == 0.0           # ST = Standardpreis
+    json.dumps([s, e, p, k])

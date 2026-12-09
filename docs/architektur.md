@@ -21,22 +21,26 @@ flowchart TB
         EC["energy_charts.py<br/>Abruf + Zwischenspeicher<br/>max. 1 Anfrage / 30 s"]
         LC["lcoe.py<br/>Parameter, LCOE-Mix"]
         SM["strommix.py<br/>Kennzahlen, Zeitreihen"]
+        EK["endkundenpreis.py<br/>Haushaltspreis je 15 min"]
         HA["homeassistant.py<br/>JSON-Ausgabe"]
     end
     API --> EC --> SM
     C --> LC --> SM --> HA
+    EC --> EK --> HA
 
     subgraph HASS["Home Assistant (homeassistant/packages/)"]
         S1["sensor.dene_strommix · 1 min"]
         S2["sensor.dene_erzeugung · 5 min"]
         S3["sensor.dene_preis · 5 min"]
         S4["sensor.dene_prognose · 15 min"]
+        S5["sensor.dene_endkundenpreis · 1 min"]
+        IB["input_boolean.dene_modul3"]
         T["sensor.lcoe_mix_aktuell<br/>sensor.boersenpreis_aktuell<br/>sensor.boersenpreis_minus_lcoe_mix<br/>sensor.ee_anteil_aktuell"]
-        D["Dashboard Strommix"]
+        D["Dashboard: Reiter Strommix + Strompreis"]
     end
-    HA --> S1 & S2 & S3 & S4
+    HA --> S1 & S2 & S3 & S4 & S5
     S1 --> T
-    T & S2 & S3 & S4 --> D
+    T & S2 & S3 & S4 & S5 & IB --> D
 ```
 
 ## Python-Module
@@ -47,7 +51,8 @@ flowchart TB
 | `energy_charts.py` | API-Abruf mit Zwischenspeicher und Rate-Limit-Schutz; Zusammenführen mehrerer Abfragen | `standard_abfragen()`, `aktualisieren()`, `zusammenfuehren()` |
 | `lcoe.py` | LCOE-Parameter aus der CSV lesen, LCOE eines Mixes | `parameter_lesen()`, `lcoe_mix()` |
 | `strommix.py` | Kennzahlen am letzten **vollständigen** Zeitpunkt, LCOE- und Preiszeitreihe | `kennzahlen()`, `lcoe_zeitreihe()`, `letzter_vollstaendiger_index()` |
-| `homeassistant.py` | Kommandozeile für Home Assistant | `ausgabe("strommix" \| "erzeugung" \| "preis" \| "prognose")` |
+| `endkundenpreis.py` | Haushaltspreis je Viertelstunde aus Day-Ahead + Lieferant + Netzentgelt (Standard oder § 14a Modul 3) + Umlagen + Steuern/Abgaben + MwSt; Tarifwerte aus `daten/parameter/tarif.csv` | `tarif_lesen()`, `tarifstufe()`, `zeitreihe()`, `kennzahlen()` |
+| `homeassistant.py` | Kommandozeile für Home Assistant | `ausgabe("strommix" \| "erzeugung" \| "preis" \| "prognose" \| "endkundenpreis")` |
 
 Tests liegen direkt daneben (`test_*.py`) und laufen mit `pytest -q` – auch automatisch bei GitHub.
 
@@ -71,6 +76,8 @@ Je Aufruf höchstens eine Anfrage, frühestens 30 s nach der letzten; nach HTTP 
 | `sensor.dene_erzeugung` | `packages/dene.yaml` | `unix_seconds`, `production_types` – 5 Tage, nur vollständige Viertelstunden |
 | `sensor.dene_preis` | `packages/dene.yaml` | `preis` (ct/kWh), `lcoe` (Ansatz/Min/Max je Viertelstunde, ct/kWh) |
 | `sensor.dene_prognose` | `packages/dene.yaml` | `last` – Lastprognose Day-Ahead (MW) |
+| `sensor.dene_endkundenpreis` | `packages/dene.yaml` | `standard`, `modul3` (Bestandteile je Viertelstunde, heute + morgen, ct/kWh), `kennzahlen` (Preis jetzt, Ø heute, Min/Max kommend, Tarif) |
+| `input_boolean.dene_modul3` | `packages/dene.yaml` | Schalter im Reiter „Strompreis“: aus = Standard-Netzentgelt, an = § 14a Modul 3 |
 | `sensor.lcoe_mix_aktuell`, `…boersenpreis_aktuell`, `…boersenpreis_minus_lcoe_mix`, `…ee_anteil_aktuell` | `packages/strommix_kennzahlen.yaml` | einzelne Zahlen aus `details` – nur weitergereicht |
 
 ## Berechnungen
@@ -92,3 +99,9 @@ Min/Max analog (fehlt nur Min oder Max, gilt der Ansatzwert).
 - Das YAML wird **erzeugt** (`python3 tools/dashboard_strommix.py`), Änderungen immer im Generator.
 - Das Dashboard enthält nur Darstellungslogik: Flächen stapeln (E-07), gemeinsames Zeitraster für Ist und Prognose (E-08).
 - Karten: `custom:apexcharts-card` (Marketplace) für Diagramme, Markdown-Karten für Kacheln und Tabellen.
+
+**Endkundenpreis** je Viertelstunde *t* (`endkundenpreis.zeitreihe`, alle Werte ct/kWh):
+
+p_brutto(t) = (p_DA(t) + a_Lieferant + NE(t) + U + S) · (1 + MwSt)
+
+mit p_DA = Day-Ahead-Preis (EUR/MWh ÷ 10), NE(t) = Netzentgelt-Arbeitspreis (Standard konstant; Modul 3 je nach Zeitfenster NT/ST/HT), U = §19-Aufschlag + Offshore-Netzumlage + KWKG-Umlage, S = Stromsteuer + Konzessionsabgabe. Grundpreise, Messstellenbetrieb und der Modul-1-Rabatt sind Fixkosten pro Jahr und daher nicht enthalten (keine Doppelzählung in AP6).

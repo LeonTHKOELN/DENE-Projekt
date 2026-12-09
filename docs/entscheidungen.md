@@ -79,6 +79,12 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Entscheidung:** Kennzahlen, LCOE-Zeitreihe und Erzeugungsdiagramm enden an der letzten Viertelstunde, in der alle Erzeugungsarten gemeldet sind (`strommix.letzter_vollstaendiger_index`). Arten ohne einen einzigen Wert im Zeitraum werden dabei ignoriert.
 - **Folgen:** Der „Stand“ liegt ggf. etwas weiter zurück, die Werte sind aber konsistent. Abgleich mit dem Prüfwert im Dashboard.
 
+### E-17 Endkundenpreis je Viertelstunde, umschaltbar Standard / § 14a Modul 3 (09.12.2026)
+- **Kontext:** AP1 verlangt die Zerlegung des Strompreises und die Einordnung von § 14a EnWG; im Dashboard war bisher nur der Börsenpreis sichtbar.
+- **Entscheidung:** Neuer Reiter „Strompreis“: Haushaltspreis brutto je Viertelstunde = (Day-Ahead + Lieferantenaufschlag + Netzentgelt + Umlagen + Stromsteuer/Konzessionsabgabe) × 1,19. Netzentgelt per Schalter Standard (RheinNetz 2026, 3,78 ct/kWh) oder Modul 3 (NT/ST/HT). Werte aus der Excel (Blatt `Tarif_Export` → `daten/parameter/tarif.csv`), Berechnung in `src/dene/endkundenpreis.py`.
+- **Abgrenzung:** Nur Arbeitspreise. Grundpreise, Messstellenbetrieb und Modul-1-Pauschale sind Fixkosten und werden in AP6 getrennt behandelt. Lieferantenaufschlag ist eine offene Annahme (vorerst 0).
+- **Folgen:** Dieselbe Funktion `zeitreihe()` kann in AP6/AP7 als Bezugspreis der Kostenfunktion dienen.
+
 ### E-16 Nur Lastprognose, keine Erzeugungsprognose (03.12.2026)
 - **Kontext:** Die Energy-Charts-API liefert Prognosen nur für Wind, Solar und Last; die „geplant“-Werte konventioneller Kraftwerke auf energy-charts.info sind über die API nicht verfügbar. Eine Prognose nur für Wind und Solar wirkte unvollständig.
 - **Entscheidung:** Im Dashboard wird nur die Lastprognose (Day-Ahead) gezeigt; Wind-, Solar- und Residuallast-Prognose sind entfernt.

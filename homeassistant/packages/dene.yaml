@@ -50,3 +50,20 @@ command_line:
       scan_interval: 900
       value_template: "{{ value_json.stand }}"
       json_attributes: [last]
+
+  - sensor:
+      name: DENE Endkundenpreis
+      unique_id: dene_endkundenpreis
+      # Haushaltspreis je Viertelstunde (heute + morgen), Standard und § 14a Modul 3 – src/dene/endkundenpreis.py
+      # Tarifwerte: daten/parameter/tarif.csv (aus excel/Daten-Logbuch.xlsx, Blatt Tarif_Export)
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant endkundenpreis"
+      command_timeout: 90
+      scan_interval: 60
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [kennzahlen, standard, modul3]
+
+# Schalter im Reiter "Strompreis": aus = Standard-Netzentgelt, an = § 14a EnWG Modul 3 (zeitvariabel)
+input_boolean:
+  dene_modul3:
+    name: "§ 14a Modul 3 (zeitvariables Netzentgelt)"
+    icon: mdi:clock-time-four-outline

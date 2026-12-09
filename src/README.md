@@ -8,6 +8,7 @@ Die Rechenlogik des Projekts. Unabhängig von Home Assistant und Streamlit, dami
 | `energy_charts.py` | Datenabruf von der API mit Zwischenspeicher (AP2) |
 | `lcoe.py` | LCOE-Parameter lesen, LCOE eines Strommixes (AP1) |
 | `strommix.py` | Kennzahlen: Anteile, LCOE-Mix, Börsenpreis |
+| `endkundenpreis.py` | Haushaltspreis je Viertelstunde (Standard / § 14a Modul 3) |
 | `homeassistant.py` | Aufruf aus Home Assistant, gibt JSON aus |
 
 Tests liegen jeweils daneben (`test_<modul>.py`), ausführen mit `pytest -q`.

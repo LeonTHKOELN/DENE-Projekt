@@ -44,9 +44,10 @@ def test_alle_diagrammreihen_liefern_werte(tmp_path):
     jetzt = ec.tagesbeginn_unix(ec.heute_lokal()) + 13 * 3600.0
     sp = ec.Zwischenspeicher(tmp_path)
     _speicher_fuellen(sp, ec.heute_lokal(jetzt), jetzt)
-    out = {k: ausgabe(k, sp, jetzt) for k in ("strommix", "erzeugung", "preis", "prognose")}
+    out = {k: ausgabe(k, sp, jetzt) for k in ("strommix", "erzeugung", "preis", "prognose", "endkundenpreis")}
     states = {f"sensor.dene_{k}": {"attributes": v} for k, v in out.items()}
     states["sensor.lcoe_mix_aktuell"] = {"attributes": {"details": out["strommix"]["details"]}}
+    states["input_boolean.dene_modul3"] = {"state": "on", "attributes": {}}
 
     reihen = []
     def suchen(x):
@@ -72,3 +73,12 @@ def test_alle_diagrammreihen_liefern_werte(tmp_path):
     assert r.returncode == 0, r.stderr
     leer = [name for name, n in json.loads(r.stdout) if n == 0]
     assert leer == [], f"Reihen ohne Werte: {leer}"
+    namen = [name for name, _ in json.loads(r.stdout)]
+    assert namen.count("Endkundenpreis brutto") == 2   # Standard und Modul 3 (umschaltbar)
+
+
+def test_strompreis_reiter_hat_umschalter():
+    dash = yaml.safe_load((ROOT / "homeassistant/dashboards/strommix.yaml").read_text())
+    ansicht = next(v for v in dash["views"] if v["path"] == "strompreis")
+    text = json.dumps(ansicht)
+    assert '"state": "on"' in text and '"state": "off"' in text and "input_boolean.dene_modul3" in text

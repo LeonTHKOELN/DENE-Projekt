@@ -238,7 +238,7 @@ price_legend = L("""
 """)
 
 pp = "sensor.dene_preis"
-_dash_tmp = {"title": "Strommix", "views": [{
+_dash_tmp = {"title": "Strommix & Strompreis", "views": [{
     "title": "Strommix", "path": "strommix", "icon": "mdi:transmission-tower",
     "type": "sections", "max_columns": 2,
     "sections": [
@@ -298,6 +298,146 @@ _charts = {"type": "grid", "column_span": 2, "cards": [_gen_chart, _preis_chart,
 _dash_tmp["views"][0]["sections"] = [_kpi, _charts, _mix, _kosten]
 dash = _dash_tmp
 
+# ---------------------------------------------------------------------------------------------
+# Zweiter Reiter "Strompreis": Haushaltspreis je Viertelstunde (Day-Ahead + Lieferant + Netzentgelt
+# + Umlagen + Steuern/Abgaben + MwSt), umschaltbar Standard-Netzentgelt vs. § 14a Modul 3.
+# Berechnung vollständig in src/dene/endkundenpreis.py; Werte aus excel/Daten-Logbuch.xlsx (Blatt Tarif_Export).
+# ---------------------------------------------------------------------------------------------
+EP = "sensor.dene_endkundenpreis"
+M3 = "input_boolean.dene_modul3"
+# Schichten von unten nach oben (Schlüssel im Sensor-Attribut, Name, Farbe)
+EK_LAYERS = [("boerse", "Börsenpreis", "#6A4C93"), ("lieferant", "Lieferantenaufschlag", "#B9A6D6"),
+             ("netz", "Netzentgelt", "#E07A1F"), ("umlagen", "Umlagen (§19, Offshore, KWKG)", "#C9A227"),
+             ("steuern_abgaben", "Stromsteuer + Konzessionsabgabe", "#7A8B99"), ("mwst", "Mehrwertsteuer", "#C4CDD5")]
+
+def ek_layer(variante, k):
+    keys = json.dumps([x[0] for x in EK_LAYERS[:k + 1]])
+    return L(f"""
+        // kumulierte Summe der Bestandteile 0..{k} (apexcharts stapelt data_generator-Reihen nicht)
+        const r = entity.attributes.{variante};
+        if (!r || !r.unix_seconds) return [];
+        const keys = {keys};
+        return r.unix_seconds.map((t, i) => [t * 1000, keys.reduce((s, key) => s + (r[key][i] ?? 0), 0)]);
+    """)
+
+def ek_total(variante):
+    return L(f"""
+        const r = entity.attributes.{variante};
+        if (!r || !r.unix_seconds) return [];
+        return r.unix_seconds.map((t, i) => [t * 1000, r.gesamt[i]]);
+    """)
+
+EK_TOOLTIP = L("""
+    EVAL:function({ series, dataPointIndex, w }) {
+      // Reihen: Gesamt (Linie), dann Schichten von oben nach unten, kumuliert -> Einzelwert = Wert minus Schicht darunter
+      const n = w.globals.seriesNames, col = w.globals.colors, rows = [];
+      n.forEach((nm, i) => {
+        const v = series[i][dataPointIndex];
+        if (v === null || v === undefined) return;
+        const below = (i > 0 && i + 1 < n.length) ? (series[i + 1][dataPointIndex] ?? 0) : 0;
+        const val = i === 0 ? v : v - below;
+        rows.push('<div style="display:flex;gap:6px;align-items:center;white-space:nowrap">'
+          + '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + col[i] + '"></span>'
+          + (i === 0 ? '<b>' + nm + '</b>' : '<span>' + nm + '</span>')
+          + '<b style="margin-left:auto;padding-left:10px">' + val.toFixed(2).replace('.', ',') + ' ct/kWh</b></div>');
+      });
+      const x = w.globals.seriesX[0] ? w.globals.seriesX[0][dataPointIndex] : null;
+      const kopf = x ? new Date(x).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      return '<div style="padding:6px 8px;font-size:11px;line-height:1.45">'
+        + '<div style="font-weight:600;margin-bottom:3px">' + kopf + ' Uhr</div>' + rows.join('') + '</div>';
+    }
+""")
+
+def ek_chart(variante, titel):
+    series = [{"entity": EP, "name": "Endkundenpreis brutto", "type": "line", "color": "#1B1F24",
+               "stroke_width": 2, "data_generator": ek_total(variante)}]
+    for k in reversed(range(len(EK_LAYERS))):
+        _, name, col = EK_LAYERS[k]
+        series.append({"entity": EP, "name": name, "type": "area", "color": col, "opacity": 1,
+                       "stroke_width": 0, "data_generator": ek_layer(variante, k)})
+    return {"type": "custom:apexcharts-card", "grid_options": full,
+            "header": {"show": True, "title": titel, "show_states": False},
+            "graph_span": "2d", "span": {"start": "day"}, "now": {"show": True, "label": "jetzt"},
+            "update_interval": "15min", "yaxis": [{"decimals": 0}],
+            "apex_config": {"chart": {"height": 360, "animations": {"enabled": False}}, "legend": {"show": False},
+                            "fill": {"type": "solid"}, "tooltip": {"shared": True, "custom": EK_TOOLTIP}},
+            "all_series_config": {"extend_to": False, "unit": "ct/kWh", "float_precision": 2, "curve": "stepline"},
+            "series": series}
+
+def _cond(state, card):
+    return {"type": "conditional", "grid_options": full,
+            "conditions": [{"condition": "state", "entity": M3, "state": state}], "card": card}
+
+K = f"state_attr('{EP}', 'kennzahlen')"
+EK_SET = f"""{{% set m = is_state('{M3}', 'on') %}}
+        {{% set k = {K} %}}
+        {{% set d = (k.modul3 if m else k.standard) if k is mapping else none %}}"""
+
+def ek_kpi(titel, wert, unter):
+    return {"type": "markdown", "content": L(f"""
+        {EK_SET}
+        {titel}
+        {{% if d is mapping and d.jetzt is not none %}}
+        # {wert} <small>ct/kWh</small>
+        <small>{unter}</small>
+        {{% else %}}
+        # – <small>ct/kWh</small>
+        <small>Daten werden geladen …</small>
+        {{% endif %}}
+    """)}
+
+ek_kpis = [
+    ek_kpi("Strompreis jetzt (brutto)", f"{{{{ '%.1f' | format(d.jetzt) {F} }}}}",
+           f"ab {{{{ d.jetzt_ab }}}} Uhr · {{{{ 'Netzentgelt ' ~ d.jetzt_stufe if m else 'Standard-Netzentgelt' }}}} · Börse {{{{ '%.1f' | format(d.jetzt_boerse) {F} }}}} + Netz {{{{ '%.2f' | format(d.jetzt_netz) {F} }}}} netto"),
+    ek_kpi("Durchschnitt heute", f"{{{{ '%.1f' | format(d.mittel_heute or 0) {F} }}}}",
+           "ungewichteter Mittelwert aller Viertelstunden von heute"),
+    ek_kpi("Günstigste kommende Viertelstunde", f"{{{{ '%.1f' | format(d.min_kommend) {F} }}}}",
+           "{{ d.min_kommend_zeit }} Uhr · bis Ende der bekannten Day-Ahead-Preise"),
+    ek_kpi("Teuerste kommende Viertelstunde", f"{{{{ '%.1f' | format(d.max_kommend) {F} }}}}",
+           "{{ d.max_kommend_zeit }} Uhr · Verbrauch hier möglichst vermeiden"),
+]
+
+ek_schalter = {"type": "entities", "grid_options": full, "state_color": True, "entities": [
+    {"entity": M3, "name": "§ 14a EnWG Modul 3 – zeitvariables Netzentgelt", "icon": "mdi:clock-time-four-outline"}]}
+
+ek_vergleich = {"type": "markdown", "grid_options": full, "title": "Standard vs. Modul 3", "content": L(f"""
+    {{% set k = {K} %}}
+    {{% if k is mapping and k.tarif is mapping %}}
+    {{% set t = k.tarif %}}
+    | | Standard | Modul 3 |
+    |:--|--:|--:|
+    | Preis jetzt (brutto) | {{{{ '%.2f' | format(k.standard.jetzt or 0) {F} }}}} | {{{{ '%.2f' | format(k.modul3.jetzt or 0) {F} }}}} ({{{{ k.modul3.jetzt_stufe }}}}) |
+    | Ø heute (brutto) | {{{{ '%.2f' | format(k.standard.mittel_heute or 0) {F} }}}} | {{{{ '%.2f' | format(k.modul3.mittel_heute or 0) {F} }}}} |
+    | Günstigste kommende Vh. | {{{{ '%.2f' | format(k.standard.min_kommend or 0) {F} }}}} · {{{{ k.standard.min_kommend_zeit }}}} | {{{{ '%.2f' | format(k.modul3.min_kommend or 0) {F} }}}} · {{{{ k.modul3.min_kommend_zeit }}}} |
+
+    {{% set e = k.ersparnis_modul3_jetzt %}}
+    {{% if e is not none %}}Modul 3 jetzt: **{{{{ ('−' if e > 0 else '+') ~ ('%.2f' | format(e | abs) {F}) }}}} ct/kWh** gegenüber Standard.{{% endif %}}
+
+    **Netzentgelt netto (ct/kWh):** Standard {{{{ t.netz_standard | string {F} }}}} · Modul 3: NT {{{{ t.netz_m3_nt | string {F} }}}} ({{{{ t.nt }}}}) · ST {{{{ t.netz_m3_st | string {F} }}}} · HT {{{{ t.netz_m3_ht | string {F} }}}} ({{{{ t.ht }}}})
+    {{% else %}}Daten werden geladen …{{% endif %}}
+""")}
+
+ek_legende = {"type": "markdown", "grid_options": full, "content": L(
+    "  ".join(f'<font color="{c}">■</font> {n}' for _, n, c in EK_LAYERS) + '  **—** Endkundenpreis brutto' + """
+
+    <small>Arbeitspreis je kWh für einen Haushalt im Netzgebiet RheinNetz (Köln) bei einem dynamischen Tarif: Day-Ahead-Börsenpreis + Lieferantenaufschlag + Netzentgelt + Umlagen + Stromsteuer und Konzessionsabgabe, darauf 19 % MwSt. **Nicht enthalten:** Grundpreise, Messstellenbetrieb und der pauschale Netzentgelt-Rabatt nach Modul 1 (Fixkosten pro Jahr, nicht pro kWh). Lieferantenaufschlag ist eine Annahme (Excel, Blatt Tarif_Export). Bei negativem Börsenpreis liegt die Börsen-Schicht unter der Nulllinie; die Einzelwerte zeigt der Tooltip. Quellen: RheinNetz Preisblatt 2026, BDEW-Strompreisanalyse 2026 – siehe excel/Daten-Logbuch.xlsx.</small>
+""")}
+
+dash["views"].append({
+    "title": "Strompreis", "path": "strompreis", "icon": "mdi:cash-clock",
+    "type": "sections", "max_columns": 2,
+    "sections": [
+        {"type": "grid", "column_span": 2, "cards": [
+            {"type": "heading", "heading": "Strompreis für Haushalte je Viertelstunde", "heading_style": "title", "grid_options": full},
+            ek_schalter,
+            {"type": "grid", "columns": 4, "square": False, "grid_options": full, "cards": ek_kpis}]},
+        {"type": "grid", "column_span": 2, "cards": [
+            _cond("off", ek_chart("standard", "Endkundenpreis heute + morgen – Standard-Netzentgelt (ct/kWh brutto)")),
+            _cond("on", ek_chart("modul3", "Endkundenpreis heute + morgen – § 14a Modul 3 (ct/kWh brutto)")),
+            ek_legende]},
+        {"type": "grid", "column_span": 2, "cards": [ek_vergleich]},
+    ]})
+
 HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.12.2026
 # ERZEUGT von tools/dashboard_strommix.py – Änderungen bitte dort vornehmen und neu erzeugen:
 #   python3 tools/dashboard_strommix.py
@@ -307,6 +447,10 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #   2. Erzeugung nach Quelle und direkt darunter Börsenpreis vs. LCOE (gleiche Zeitachse), danach Legenden (zusammengesetzt aus zwei Sensoren)
 #   3. Börsenpreis vs. Stromgestehungskosten – direkt unter der Erzeugung, gleiche Zeitachse (vor 4 Tagen bis morgen)
 #   4. links: Strommix jetzt (Donut) + gruppierte Legende | rechts: "Was kostet der aktuelle Mix?"
+#
+# Reiter "Strompreis" (zweite Ansicht):
+#   Schalter input_boolean.dene_modul3 (Standard-Netzentgelt / § 14a Modul 3), KPI-Kacheln, gestapelter
+#   Endkundenpreis je Viertelstunde (heute + morgen) aus sensor.dene_endkundenpreis, Vergleichstabelle
 #
 # Datenquellen (homeassistant/packages/dene.yaml): sensor.dene_erzeugung, sensor.dene_preis, sensor.dene_prognose,
 #   sensor.lcoe_mix_aktuell – berechnet in Python (src/dene/), das Dashboard zeigt nur an
