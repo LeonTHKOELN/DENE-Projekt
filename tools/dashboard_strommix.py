@@ -238,7 +238,7 @@ price_legend = L("""
 """)
 
 pp = "sensor.dene_preis"
-_dash_tmp = {"title": "Strommix & Strompreis", "views": [{
+_dash_tmp = {"title": "DENE", "views": [{
     "title": "Strommix", "path": "strommix", "icon": "mdi:transmission-tower",
     "type": "sections", "max_columns": 2,
     "sections": [
@@ -438,6 +438,119 @@ dash["views"].append({
         {"type": "grid", "column_span": 2, "cards": [ek_vergleich]},
     ]})
 
+# ---------------------------------------------------------------------------------------------
+# Dritter Reiter "PV-Wetter": Einstrahlung (Viertelstunde), Bewölkung und Temperatur (Stunde) für den
+# PV-Standort aus daten/parameter/pv_standort.csv. Abruf und Kennzahlen: src/dene/wetter.py
+# ---------------------------------------------------------------------------------------------
+WT = "sensor.dene_wetter_pv"
+
+def w_reihe(key, basis=None):
+    # Viertelstundenwerte; mit basis: kumuliert (Fläche gestapelt auf basis)
+    add = f" + (v.{basis}[i] ?? 0)" if basis else ""
+    return L(f"""
+        const v = entity.attributes.viertelstunden;
+        if (!v || !v.unix_seconds) return [];
+        return v.unix_seconds.map((t, i) => [t * 1000, v.{key}[i] === null ? null : v.{key}[i]{add}]);
+    """)
+
+def w_stunde(key):
+    return L(f"""
+        const s = entity.attributes.stunden;
+        if (!s || !s.unix_seconds) return [];
+        return s.unix_seconds.map((t, i) => [t * 1000, s.{key}[i]]);
+    """)
+
+W_TOOLTIP = L("""
+    EVAL:function({ series, dataPointIndex, w }) {
+      // Reihen: GTI (Linie), Direkt (kumuliert auf Diffus), Diffus -> Direkt = Wert minus Diffus, GHI = Summe
+      const n = w.globals.seriesNames, col = w.globals.colors, s = (i) => series[i][dataPointIndex];
+      if (s(0) === null || s(0) === undefined) return '';
+      const f = (x) => Math.round(x).toString() + ' W/m²';
+      const zeile = (c, name, wert, fett) => '<div style="display:flex;gap:6px;align-items:center;white-space:nowrap">'
+        + '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + c + '"></span>'
+        + (fett ? '<b>' + name + '</b>' : '<span>' + name + '</span>')
+        + '<b style="margin-left:auto;padding-left:10px">' + wert + '</b></div>';
+      const x = w.globals.seriesX[0] ? w.globals.seriesX[0][dataPointIndex] : null;
+      const kopf = x ? new Date(x).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      return '<div style="padding:6px 8px;font-size:11px;line-height:1.45"><div style="font-weight:600;margin-bottom:3px">' + kopf + ' Uhr</div>'
+        + zeile(col[0], n[0], f(s(0)), true)
+        + zeile('#999', 'Global horizontal (GHI)', f(s(1)), false)
+        + zeile(col[1], n[1], f(s(1) - s(2)), false)
+        + zeile(col[2], n[2], f(s(2)), false) + '</div>';
+    }
+""")
+
+W_SPAN = {"start": "day", "offset": "-1d"}
+w_strahlung = {"type": "custom:apexcharts-card", "grid_options": full,
+    "header": {"show": True, "title": "Sonneneinstrahlung gestern – morgen (W/m², Mittel je Viertelstunde)", "show_states": False},
+    "graph_span": "3d", "span": W_SPAN, "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
+    "yaxis": [{"min": 0, "decimals": 0}],
+    "apex_config": {"chart": {"height": 340, "animations": {"enabled": False}}, "legend": {"show": False},
+                    "fill": {"type": "solid"}, "tooltip": {"shared": True, "custom": W_TOOLTIP}},
+    "all_series_config": {"extend_to": False, "unit": "W/m²", "float_precision": 0},
+    "series": [
+        {"entity": WT, "name": "Modulebene (GTI)", "type": "line", "color": "#D9480F", "stroke_width": 2, "data_generator": w_reihe("gti")},
+        {"entity": WT, "name": "Direktstrahlung (horizontal)", "type": "area", "color": "#F2B705", "opacity": 1, "stroke_width": 0, "data_generator": w_reihe("direkt", "diffus")},
+        {"entity": WT, "name": "Diffusstrahlung (horizontal)", "type": "area", "color": "#9DB4C0", "opacity": 1, "stroke_width": 0, "data_generator": w_reihe("diffus")},
+    ]}
+
+w_wolken = {"type": "custom:apexcharts-card", "grid_options": full,
+    "header": {"show": True, "title": "Bewölkung (%) und Temperatur (°C) – stündlich", "show_states": False},
+    "graph_span": "3d", "span": W_SPAN, "now": {"show": True, "label": "jetzt"}, "update_interval": "15min",
+    "yaxis": [{"id": "wolken", "min": 0, "max": 100, "decimals": 0},
+              {"id": "temp", "opposite": True, "decimals": 0}],
+    "apex_config": {"chart": {"height": 220, "animations": {"enabled": False}}, "legend": {"show": True}, "fill": {"type": "solid"},
+                    "tooltip": {"shared": True}},
+    "all_series_config": {"extend_to": False, "float_precision": 1},
+    "series": [
+        {"entity": WT, "name": "Bewölkung", "type": "area", "color": "#B0BEC5", "opacity": 0.6, "stroke_width": 0, "unit": "%", "yaxis_id": "wolken", "data_generator": w_stunde("bewoelkung")},
+        {"entity": WT, "name": "Temperatur 2 m", "type": "line", "color": "#C62828", "stroke_width": 2, "unit": "°C", "yaxis_id": "temp", "data_generator": w_stunde("temperatur")},
+    ]}
+
+WK = f"state_attr('{WT}', 'kennzahlen')"
+def w_kpi(titel, bedingung, wert, einheit, unter):
+    return {"type": "markdown", "content": L(f"""
+        {{% set k = {WK} %}}
+        {titel}
+        {{% if k is mapping and {bedingung} is not none %}}
+        # {wert} <small>{einheit}</small>
+        <small>{unter}</small>
+        {{% else %}}
+        # – <small>{einheit}</small>
+        <small>Daten werden geladen …</small>
+        {{% endif %}}
+    """)}
+
+w_kpis = [
+    w_kpi("Einstrahlung Modulebene jetzt", "k.gti_jetzt", "{{ '%.0f' | format(k.gti_jetzt) }}", "W/m²",
+          f"ab {{{{ k.jetzt_ab }}}} Uhr · horizontal {{{{ '%.0f' | format(k.ghi_jetzt or 0) }}}} W/m²"),
+    w_kpi("Einstrahlung heute (Modulebene)", "k.gti_heute_kwh_m2", f"{{{{ '%.2f' | format(k.gti_heute_kwh_m2) {F} }}}}", "kWh/m²",
+          f"Sonnenschein {{{{ '%.1f' | format(k.sonne_heute_h or 0) {F} }}}} h · horizontal {{{{ '%.2f' | format(k.ghi_heute_kwh_m2 or 0) {F} }}}} kWh/m²"),
+    w_kpi("Einstrahlung morgen (Modulebene)", "k.gti_morgen_kwh_m2", f"{{{{ '%.2f' | format(k.gti_morgen_kwh_m2) {F} }}}}", "kWh/m²",
+          f"Sonnenschein {{{{ '%.1f' | format(k.sonne_morgen_h or 0) {F} }}}} h · Spitze {{{{ '%.0f' | format(k.gti_max_morgen or 0) }}}} W/m² um {{{{ k.gti_max_morgen_zeit }}}} Uhr"),
+    w_kpi("Temperatur und Bewölkung jetzt", "k.temperatur_jetzt", f"{{{{ '%.1f' | format(k.temperatur_jetzt) {F} }}}}", "°C",
+          "Bewölkung {{ '%.0f' | format(k.bewoelkung_jetzt or 0) }} % · Modellwert, stündlich"),
+]
+
+w_hinweis = {"type": "markdown", "grid_options": full, "content": L(f"""
+    {{% set k = {WK} %}}
+    <font color="#D9480F">**—**</font> Einstrahlung auf die Modulebene (GTI)  <font color="#F2B705">■</font> Direktstrahlung  <font color="#9DB4C0">■</font> Diffusstrahlung (beide horizontal, Summe = Globalstrahlung GHI)
+
+    <small>{{% if k is mapping %}}Standort {{{{ k.standort.breitengrad | string {F} }}}}° N, {{{{ k.standort.laengengrad | string {F} }}}}° O · Modul {{{{ k.standort.neigung_grad | int }}}}° geneigt, Azimut {{{{ k.standort.azimut_grad | int }}}}° (0 = Süd) · abgerufen {{{{ k.abgerufen }}}}{{% if k.fehler %}} · <font color="#B4452B">letzter Abruf fehlgeschlagen: {{{{ k.fehler }}}}</font>{{% endif %}}<br>{{% endif %}}
+    Modelldaten des Deutschen Wetterdienstes (ICON-D2/ICON-EU), auch für gestern – **keine Messwerte**. Strahlung = Mittel der Viertelstunde, dargestellt am Intervallbeginn. 1 kWh/m² auf der Modulebene entspricht bei Standard-Testbedingungen (1000 W/m²) 1 kWh je kWp vor Verlusten; der reale Ertrag ist um die Performance Ratio geringer (für AP4 mit Quelle festlegen). Standort und Ausrichtung: daten/parameter/pv_standort.csv (Annahmen).<br>
+    [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)</small>
+""")}
+
+dash["views"].append({
+    "title": "PV-Wetter", "path": "pv-wetter", "icon": "mdi:weather-sunny",
+    "type": "sections", "max_columns": 2,
+    "sections": [
+        {"type": "grid", "column_span": 2, "cards": [
+            {"type": "heading", "heading": "Wetter für Photovoltaik", "heading_style": "title", "grid_options": full},
+            {"type": "grid", "columns": 4, "square": False, "grid_options": full, "cards": w_kpis}]},
+        {"type": "grid", "column_span": 2, "cards": [w_strahlung, w_wolken, w_hinweis]},
+    ]})
+
 HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.12.2026
 # ERZEUGT von tools/dashboard_strommix.py – Änderungen bitte dort vornehmen und neu erzeugen:
 #   python3 tools/dashboard_strommix.py
@@ -451,6 +564,10 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 # Reiter "Strompreis" (zweite Ansicht):
 #   Schalter input_boolean.dene_modul3 (Standard-Netzentgelt / § 14a Modul 3), KPI-Kacheln, gestapelter
 #   Endkundenpreis je Viertelstunde (heute + morgen) aus sensor.dene_endkundenpreis, Vergleichstabelle
+#
+# Reiter "PV-Wetter" (dritte Ansicht):
+#   KPI-Kacheln, Einstrahlung (GTI, direkt, diffus) je Viertelstunde und Bewölkung/Temperatur je Stunde,
+#   gestern bis morgen, aus sensor.dene_wetter_pv (Open-Meteo, Modelle des DWD)
 #
 # Datenquellen (homeassistant/packages/dene.yaml): sensor.dene_erzeugung, sensor.dene_preis, sensor.dene_prognose,
 #   sensor.lcoe_mix_aktuell – berechnet in Python (src/dene/), das Dashboard zeigt nur an

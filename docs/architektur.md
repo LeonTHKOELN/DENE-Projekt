@@ -22,11 +22,13 @@ flowchart TB
         LC["lcoe.py<br/>Parameter, LCOE-Mix"]
         SM["strommix.py<br/>Kennzahlen, Zeitreihen"]
         EK["endkundenpreis.py<br/>Haushaltspreis je 15 min"]
+        WE["wetter.py<br/>PV-Wetter, Zwischenspeicher"]
         HA["homeassistant.py<br/>JSON-Ausgabe"]
     end
     API --> EC --> SM
     C --> LC --> SM --> HA
     EC --> EK --> HA
+    OM["Open-Meteo (DWD ICON)"] --> WE --> HA
 
     subgraph HASS["Home Assistant (homeassistant/packages/)"]
         S1["sensor.dene_strommix · 1 min"]
@@ -34,13 +36,14 @@ flowchart TB
         S3["sensor.dene_preis · 5 min"]
         S4["sensor.dene_prognose · 15 min"]
         S5["sensor.dene_endkundenpreis · 1 min"]
+        S6["sensor.dene_wetter_pv · 5 min"]
         IB["input_boolean.dene_modul3"]
         T["sensor.lcoe_mix_aktuell<br/>sensor.boersenpreis_aktuell<br/>sensor.boersenpreis_minus_lcoe_mix<br/>sensor.ee_anteil_aktuell"]
-        D["Dashboard: Reiter Strommix + Strompreis"]
+        D["Dashboard: Reiter Strommix, Strompreis, PV-Wetter"]
     end
-    HA --> S1 & S2 & S3 & S4 & S5
+    HA --> S1 & S2 & S3 & S4 & S5 & S6
     S1 --> T
-    T & S2 & S3 & S4 & S5 & IB --> D
+    T & S2 & S3 & S4 & S5 & S6 & IB --> D
 ```
 
 ## Python-Module
@@ -52,7 +55,8 @@ flowchart TB
 | `lcoe.py` | LCOE-Parameter aus der CSV lesen, LCOE eines Mixes | `parameter_lesen()`, `lcoe_mix()` |
 | `strommix.py` | Kennzahlen am letzten **vollständigen** Zeitpunkt, LCOE- und Preiszeitreihe | `kennzahlen()`, `lcoe_zeitreihe()`, `letzter_vollstaendiger_index()` |
 | `endkundenpreis.py` | Haushaltspreis je Viertelstunde aus Day-Ahead + Lieferant + Netzentgelt (Standard oder § 14a Modul 3) + Umlagen + Steuern/Abgaben + MwSt; Tarifwerte aus `daten/parameter/tarif.csv` | `tarif_lesen()`, `tarifstufe()`, `zeitreihe()`, `kennzahlen()` |
-| `homeassistant.py` | Kommandozeile für Home Assistant | `ausgabe("strommix" \| "erzeugung" \| "preis" \| "prognose" \| "endkundenpreis")` |
+| `wetter.py` | PV-Wetter von Open-Meteo (DWD ICON): Abruf mit eigenem Zwischenspeicher (≤ 1 Abruf / 15 min), Kennzahlen (Einstrahlung jetzt, Tagessummen kWh/m²) | `standort_lesen()`, `aktualisieren()`, `aufbereiten()`, `kennzahlen()` |
+| `homeassistant.py` | Kommandozeile für Home Assistant | `ausgabe("strommix" \| "erzeugung" \| "preis" \| "prognose" \| "endkundenpreis" \| "wetter")` |
 
 Tests liegen direkt daneben (`test_*.py`) und laufen mit `pytest -q` – auch automatisch bei GitHub.
 
@@ -77,6 +81,7 @@ Je Aufruf höchstens eine Anfrage, frühestens 30 s nach der letzten; nach HTTP 
 | `sensor.dene_preis` | `packages/dene.yaml` | `preis` (ct/kWh), `lcoe` (Ansatz/Min/Max je Viertelstunde, ct/kWh) |
 | `sensor.dene_prognose` | `packages/dene.yaml` | `last` – Lastprognose Day-Ahead (MW) |
 | `sensor.dene_endkundenpreis` | `packages/dene.yaml` | `standard`, `modul3` (Bestandteile je Viertelstunde, heute + morgen, ct/kWh), `kennzahlen` (Preis jetzt, Ø heute, Min/Max kommend, Tarif) |
+| `sensor.dene_wetter_pv` | `packages/dene.yaml` | `viertelstunden` (GHI, direkt, diffus, GTI, Sonnenschein), `stunden` (Temperatur, Bewölkung), `kennzahlen` – gestern bis morgen |
 | `input_boolean.dene_modul3` | `packages/dene.yaml` | Schalter im Reiter „Strompreis“: aus = Standard-Netzentgelt, an = § 14a Modul 3 |
 | `sensor.lcoe_mix_aktuell`, `…boersenpreis_aktuell`, `…boersenpreis_minus_lcoe_mix`, `…ee_anteil_aktuell` | `packages/strommix_kennzahlen.yaml` | einzelne Zahlen aus `details` – nur weitergereicht |
 

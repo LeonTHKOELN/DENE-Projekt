@@ -11,6 +11,7 @@ Lückenlose Dokumentation aller genutzten Daten (Anforderung AP1/AP2). Neue Eint
 | Q-03 | Prognose Solar, Wind onshore/offshore, Last | Energy-Charts | API `/public_power_forecast` | 15 min | MW | CC BY 4.0 | Prognose im Erzeugungs-Chart |
 | Q-04 | Anteil Erneuerbare an der Erzeugung | Energy-Charts | API `/public_power` (Reihe „Renewable share of generation“) | 15 min | % | CC BY 4.0 | Prüfwert für den eigenen EE-Anteil |
 | Q-05 | LCOE je Technologie (Neuanlagen) | Kost et al. (2024), Fraunhofer ISE; Keuneke et al. (2023), BMWK (Laufwasser); Sayer et al. (2024) (Pumpspeicher); Eyerer et al. (2017), Geothermie-Allianz Bayern/TUM (Geothermie) – vollständige Liste: Blatt `Quellen` in `excel/Daten-Logbuch.xlsx` | PDF | – | ct/kWh | – | LCOE je Erzeugungsart |
+| Q-07 | PV-Wetter Köln: Global-, Direkt-, Diffusstrahlung, Einstrahlung auf die Modulebene (GTI), Sonnenscheindauer; Bewölkung, Temperatur 2 m | Open-Meteo, Modelle des DWD (ICON-D2 2,1 km, ICON-EU) | API `https://api.open-meteo.com/v1/dwd-icon` | Strahlung 15 min, Wolken/Temperatur 1 h | W/m², s, %, °C | CC BY 4.0, Namensnennung „Weather data by Open-Meteo.com“ mit Link | Reiter „PV-Wetter“, später AP4 (PV-Modell) |
 | Q-06 | Abgrenzung erneuerbarer Stromerzeugung (Pumpspeicher, biogener Abfallanteil) | AG Energiebilanzen; Umweltbundesamt (AGEE-Stat) | PDF | – | – | – | Zuordnung der Quellen zu Erneuerbar/Fossil/Sonstige |
 
 API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
@@ -26,6 +27,9 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 | Unterschiedlicher Veröffentlichungsverzug je Quelle | jüngste Viertelstunden unvollständig (z. B. Wind fehlt) | nur vollständige Viertelstunden werden ausgewertet (E-14) |
 | Zeitstempel | Unix-Sekunden (UTC), Beginn des Intervalls | Umrechnung in lokale Zeit im Frontend |
 | Fehlende Werte | `null` = noch nicht verfügbar | nicht interpoliert, sondern ausgelassen bzw. als 0 im Stapel |
+| Q-07 Zeitstempel | Strahlung = Mittel über die **vorangehende** Viertelstunde, Zeitstempel = Intervall-Ende | in `wetter.py` auf Intervall-Beginn verschoben (gleiche Konvention wie Energy-Charts) |
+| Q-07 Vergangenheit | auch „gestern“ sind Modellwerte früherer Läufe, keine Messungen | für die Validierung des PV-Modells (AP4) Messdaten nutzen (z. B. DWD-Stationen) |
+| Q-07 GTI | von Open-Meteo aus Direkt-/Diffusstrahlung berechnet (isotroper Himmel, 20 % Albedo) | Neigung 30°, Süd = Annahme in `daten/parameter/pv_standort.csv` |
 
 ## Prüfungen (Validierung)
 
@@ -42,6 +46,7 @@ API-Dokumentation: <https://api.energy-charts.info> (OpenAPI: `/openapi.json`)
 
 | Datum | Eintrag |
 |:--|:--|
+| 10.12.2026 | Q-07 ergänzt: PV-Wetter (Open-Meteo/DWD ICON) für Köln, Reiter „PV-Wetter“ (E-18) |
 | 09.12.2026 | Excel des Teams übernommen (BDEW 2026, RheinNetz 2026); Blatt `Tarif_Export` ergänzt → `daten/parameter/tarif.csv`; Endkundenpreis-Sensor und Reiter „Strompreis“ (E-17) |
 | 03.12.2026 | Inhalte aus Abgabe_AP_1.docx in die Excel übertragen: Blätter Netzentgelt_StromNEV, Netzentgelt_14a, Strompreis_2026, Boerse_MeritOrder, Offene_Punkte; Quellen ergänzt |
 | 03.12.2026 | Abruf und Berechnung nach Python verlagert (`src/dene/`), Zwischenspeicher `daten/roh/energy_charts/` |

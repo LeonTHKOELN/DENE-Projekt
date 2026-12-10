@@ -7,6 +7,7 @@ Aufruf (aus homeassistant/packages/dene.yaml, im Repo-Ordner):
     PYTHONPATH=src python3 -m dene.homeassistant preis        # Börsenpreis + LCOE-Zeitreihe
     PYTHONPATH=src python3 -m dene.homeassistant endkundenpreis  # Haushaltspreis je Viertelstunde, Standard vs. § 14a Modul 3
     PYTHONPATH=src python3 -m dene.homeassistant prognose     # Lastprognose (Day-Ahead)
+    PYTHONPATH=src python3 -m dene.homeassistant wetter       # PV-Wetter (Open-Meteo/DWD ICON), eigener Zwischenspeicher
 
 Jeder Aufruf aktualisiert zuerst höchstens eine veraltete API-Abfrage (siehe energy_charts.py)
 und rechnet dann mit dem Zwischenspeicher. Die Ausgabe ist immer gültiges JSON; das Feld
@@ -23,6 +24,7 @@ from datetime import timedelta
 
 from . import energy_charts as ec
 from . import endkundenpreis as ekp
+from . import wetter
 from .lcoe import parameter_lesen
 from .strommix import ab_zeitpunkt, bis_vollstaendig, kennzahlen, lcoe_zeitreihe, preisreihe
 
@@ -52,6 +54,8 @@ def _abrufe(sp: ec.Zwischenspeicher, abfragen: list[ec.Abfrage], jetzt: float) -
 def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | None = None,
             abruf=ec.abrufen) -> dict:
     jetzt = time.time() if jetzt is None else jetzt
+    if befehl == "wetter":            # andere Quelle (Open-Meteo), braucht keine Energy-Charts-Abfrage
+        return wetter.ausgabe(jetzt)
     sp = sp or ec.Zwischenspeicher()
     abfragen = ec.standard_abfragen(ec.heute_lokal(jetzt))
     ergebnis = ec.aktualisieren(sp, abfragen, jetzt, abruf=abruf)
@@ -94,7 +98,7 @@ def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | N
                                          "steuern_abgaben": round(tarif.steuern_abgaben, 3),
                                          "lieferant_aufschlag": tarif.lieferant_aufschlag, "mwst": tarif.mwst}},
                 "standard": standard, "modul3": modul3}
-    raise ValueError(f"unbekannter Befehl: {befehl} (strommix, erzeugung, preis, prognose, endkundenpreis)")
+    raise ValueError(f"unbekannter Befehl: {befehl} (strommix, erzeugung, preis, prognose, endkundenpreis, wetter)")
 
 
 def main(argv: list[str]) -> int:

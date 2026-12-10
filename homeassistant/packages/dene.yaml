@@ -62,6 +62,17 @@ command_line:
       value_template: "{{ value_json.stand }}"
       json_attributes: [kennzahlen, standard, modul3]
 
+  - sensor:
+      name: DENE Wetter PV
+      unique_id: dene_wetter_pv
+      # Einstrahlung (15 min), Bewölkung/Temperatur (1 h), gestern bis morgen – src/dene/wetter.py
+      # Quelle Open-Meteo (DWD ICON), eigener Zwischenspeicher: höchstens 1 Abruf je 15 min
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant wetter"
+      command_timeout: 60
+      scan_interval: 300
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [kennzahlen, viertelstunden, stunden]
+
 # Schalter im Reiter "Strompreis": aus = Standard-Netzentgelt, an = § 14a EnWG Modul 3 (zeitvariabel)
 input_boolean:
   dene_modul3:

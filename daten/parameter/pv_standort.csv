@@ -1,0 +1,5 @@
+schluessel;wert;quelle
+breitengrad;50,94;Annahme: Köln (Netzgebiet RheinNetz, wie Tarif in tarif.csv)
+laengengrad;6,96;Annahme: Köln (Netzgebiet RheinNetz, wie Tarif in tarif.csv)
+neigung_grad;30;Annahme: typische Dachneigung Einfamilienhaus; für AP4 mit dem gewählten Referenzhaus abgleichen
+azimut_grad;0;Annahme: Südausrichtung (Open-Meteo: 0 = Süd, -90 = Ost, 90 = West)

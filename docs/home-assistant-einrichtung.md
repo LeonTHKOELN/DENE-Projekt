@@ -53,6 +53,7 @@ Bei uns läuft Home Assistant auf **Port 80** (`ha core info` zeigt `port: 80`):
          - sensor.dene_preis
          - sensor.dene_prognose
          - sensor.dene_endkundenpreis
+         - sensor.dene_wetter_pv
          - sensor.lcoe_mix_aktuell
    ```
 4. Einmal neu starten. Danach bei Änderungen nur noch „Alle YAML-Konfigurationen neu laden“.

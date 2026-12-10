@@ -14,6 +14,8 @@ import yaml
 from dene import energy_charts as ec
 from dene.homeassistant import ausgabe
 from dene.kategorien import KATEGORIEN
+from dene import wetter
+from dene.test_wetter import fake_api
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,6 +50,8 @@ def test_alle_diagrammreihen_liefern_werte(tmp_path):
     states = {f"sensor.dene_{k}": {"attributes": v} for k, v in out.items()}
     states["sensor.lcoe_mix_aktuell"] = {"attributes": {"details": out["strommix"]["details"]}}
     states["input_boolean.dene_modul3"] = {"state": "on", "attributes": {}}
+    w = wetter.ausgabe(jetzt, lambda p: fake_api(ec.heute_lokal(jetzt)), tmp_path / "wetter.json")
+    states["sensor.dene_wetter_pv"] = {"attributes": w}
 
     reihen = []
     def suchen(x):
@@ -75,6 +79,7 @@ def test_alle_diagrammreihen_liefern_werte(tmp_path):
     assert leer == [], f"Reihen ohne Werte: {leer}"
     namen = [name for name, _ in json.loads(r.stdout)]
     assert namen.count("Endkundenpreis brutto") == 2   # Standard und Modul 3 (umschaltbar)
+    assert {"Modulebene (GTI)", "Bewölkung", "Temperatur 2 m"} <= set(namen)
 
 
 def test_strompreis_reiter_hat_umschalter():
