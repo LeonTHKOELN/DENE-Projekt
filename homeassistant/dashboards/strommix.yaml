@@ -10,7 +10,8 @@
 #
 # Reiter "Strompreis" (zweite Ansicht):
 #   Schalter input_boolean.dene_modul3 (Standard-Netzentgelt / § 14a Modul 3), KPI-Kacheln, gestapelter
-#   Endkundenpreis je Viertelstunde (heute + morgen) aus sensor.dene_endkundenpreis, Vergleichstabelle
+#   Endkundenpreis je Viertelstunde (heute + morgen) aus sensor.dene_endkundenpreis, Waschmaschinen-Empfehlung
+#   (sensor.dene_waschmaschine: Kosten jetzt vs. beste Startvorwahl), Vergleichstabelle
 #
 # Reiter "PV-Wetter" (dritte Ansicht):
 #   KPI-Kacheln, Einstrahlung (GTI, direkt, diffus) je Viertelstunde und Bewölkung/Temperatur je Stunde,
@@ -1018,6 +1019,118 @@ views:
         <font color="#6A4C93">■</font> Börsenpreis  <font color="#B9A6D6">■</font> Lieferantenaufschlag  <font color="#E07A1F">■</font> Netzentgelt  <font color="#C9A227">■</font> Umlagen (§19, Offshore, KWKG)  <font color="#7A8B99">■</font> Stromsteuer + Konzessionsabgabe  <font color="#C4CDD5">■</font> Mehrwertsteuer  **—** Endkundenpreis brutto
 
             <small>Arbeitspreis je kWh für einen Haushalt im Netzgebiet RheinNetz (Köln) bei einem dynamischen Tarif: Day-Ahead-Börsenpreis + Lieferantenaufschlag + Netzentgelt + Umlagen + Stromsteuer und Konzessionsabgabe, darauf 19 % MwSt. **Nicht enthalten:** Grundpreise, Messstellenbetrieb und der pauschale Netzentgelt-Rabatt nach Modul 1 (Fixkosten pro Jahr, nicht pro kWh). Lieferantenaufschlag ist eine Annahme (Excel, Blatt Tarif_Export). Bei negativem Börsenpreis liegt die Börsen-Schicht unter der Nulllinie; die Einzelwerte zeigt der Tooltip. Quellen: RheinNetz Preisblatt 2026, BDEW-Strompreisanalyse 2026 – siehe excel/Daten-Logbuch.xlsx.</small>
+  - type: grid
+    column_span: 2
+    cards:
+    - type: markdown
+      grid_options: *id001
+      title: Waschmaschine – wann starten?
+      content: |
+        {% set m = is_state('input_boolean.dene_modul3', 'on') %}
+        {% set e = state_attr('sensor.dene_waschmaschine', 'modul3' if m else 'standard') %}
+        {% if e is mapping and e.jetzt_kosten_ct is not none %}
+        | | Start | Kosten | Ø Preis |
+        |:--|:--|--:|--:|
+        | **Jetzt starten** | sofort | {{ '%.1f' | format(e.jetzt_kosten_ct) | replace('.', ',') }} ct | {{ '%.1f' | format(e.jetzt_preis_ct_kwh) | replace('.', ',') }} ct/kWh |
+        | **Bester Start** | {{ e.beste_start }}–{{ e.beste_ende }} Uhr | {{ '%.1f' | format(e.beste_kosten_ct) | replace('.', ',') }} ct | {{ '%.1f' | format(e.beste_preis_ct_kwh) | replace('.', ',') }} ct/kWh |
+
+        {% if e.ersparnis_ct > 0 %}
+        ## Startvorwahl **{{ e.beste_startvorwahl_text }}** einstellen → **{{ '%.1f' | format(e.ersparnis_ct) | replace('.', ',') }} ct** gespart ({{ '%.0f' | format(e.ersparnis_prozent) }} %)
+        {% else %}
+        ## Jetzt starten – später wird es nicht günstiger
+        {% endif %}
+        <small>QuickPowerWash, {{ e.dauer_min | int }} min, {{ e.energie_kwh | string | replace('.', ',') }} kWh je Wäsche (**Annahme, noch messen**) · Endkundenpreis {{ 'mit § 14a Modul 3' if m else 'mit Standard-Netzentgelt' }} · Preise bekannt bis {{ e.preise_bekannt_bis }} Uhr · Startvorwahl der Maschine: bis 3 h in 30-min-, danach in 1-h-Schritten. Echte Ersparnis nur mit dynamischem Stromtarif.</small>
+        {% else %}Daten werden geladen …{% endif %}
+    - type: conditional
+      grid_options: *id001
+      conditions:
+      - condition: state
+        entity: input_boolean.dene_modul3
+        state: 'off'
+      card:
+        type: custom:apexcharts-card
+        grid_options: *id001
+        header:
+          show: true
+          title: Kosten einer Wäsche je möglicher Startzeit (ct) – Standard
+          show_states: false
+        graph_span: 2d
+        span:
+          start: day
+        now:
+          show: true
+          label: jetzt
+        update_interval: 5min
+        yaxis:
+        - decimals: 0
+        apex_config:
+          chart:
+            height: 220
+            animations:
+              enabled: false
+          legend:
+            show: false
+          plotOptions:
+            bar:
+              columnWidth: 70%
+        all_series_config:
+          extend_to: false
+          float_precision: 1
+        series:
+        - entity: sensor.dene_waschmaschine
+          name: Kosten einer Wäsche
+          type: column
+          color: '#2E7D9A'
+          unit: ct
+          data_generator: |
+            const o = entity.attributes.optionen_standard;
+            if (!o) return [];
+            return o.map(x => [x.start * 1000, x.kosten_ct]);
+    - type: conditional
+      grid_options: *id001
+      conditions:
+      - condition: state
+        entity: input_boolean.dene_modul3
+        state: 'on'
+      card:
+        type: custom:apexcharts-card
+        grid_options: *id001
+        header:
+          show: true
+          title: Kosten einer Wäsche je möglicher Startzeit (ct) – § 14a Modul 3
+          show_states: false
+        graph_span: 2d
+        span:
+          start: day
+        now:
+          show: true
+          label: jetzt
+        update_interval: 5min
+        yaxis:
+        - decimals: 0
+        apex_config:
+          chart:
+            height: 220
+            animations:
+              enabled: false
+          legend:
+            show: false
+          plotOptions:
+            bar:
+              columnWidth: 70%
+        all_series_config:
+          extend_to: false
+          float_precision: 1
+        series:
+        - entity: sensor.dene_waschmaschine
+          name: Kosten einer Wäsche
+          type: column
+          color: '#2E7D9A'
+          unit: ct
+          data_generator: |
+            const o = entity.attributes.optionen_modul3;
+            if (!o) return [];
+            return o.map(x => [x.start * 1000, x.kosten_ct]);
   - type: grid
     column_span: 2
     cards:

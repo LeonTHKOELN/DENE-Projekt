@@ -9,6 +9,7 @@ Die Rechenlogik des Projekts. Unabhängig von Home Assistant und Streamlit, dami
 | `lcoe.py` | LCOE-Parameter lesen, LCOE eines Strommixes (AP1) |
 | `strommix.py` | Kennzahlen: Anteile, LCOE-Mix, Börsenpreis |
 | `endkundenpreis.py` | Haushaltspreis je Viertelstunde (Standard / § 14a Modul 3) |
+| `waschmaschine.py` | beste Startvorwahl der Waschmaschine nach Strompreis |
 | `wetter.py` | PV-Wetter (Open-Meteo, Modelle des DWD) |
 | `homeassistant.py` | Aufruf aus Home Assistant, gibt JSON aus |
 

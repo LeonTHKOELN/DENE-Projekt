@@ -63,6 +63,17 @@ command_line:
       json_attributes: [kennzahlen, standard, modul3]
 
   - sensor:
+      name: DENE Waschmaschine
+      unique_id: dene_waschmaschine
+      # Kosten einer Wäsche jetzt vs. günstigste Startvorwahl (Standard und Modul 3) – src/dene/waschmaschine.py
+      # Geräteparameter: daten/parameter/waschmaschine.csv
+      command: "cd /config/dene && PYTHONPATH=src python3 -m dene.homeassistant waschmaschine"
+      command_timeout: 90
+      scan_interval: 60
+      value_template: "{{ value_json.stand }}"
+      json_attributes: [standard, modul3, optionen_standard, optionen_modul3]
+
+  - sensor:
       name: DENE Wetter PV
       unique_id: dene_wetter_pv
       # Einstrahlung (15 min), Bewölkung/Temperatur (1 h), gestern bis morgen – src/dene/wetter.py

@@ -423,6 +423,44 @@ ek_legende = {"type": "markdown", "grid_options": full, "content": L(
     <small>Arbeitspreis je kWh für einen Haushalt im Netzgebiet RheinNetz (Köln) bei einem dynamischen Tarif: Day-Ahead-Börsenpreis + Lieferantenaufschlag + Netzentgelt + Umlagen + Stromsteuer und Konzessionsabgabe, darauf 19 % MwSt. **Nicht enthalten:** Grundpreise, Messstellenbetrieb und der pauschale Netzentgelt-Rabatt nach Modul 1 (Fixkosten pro Jahr, nicht pro kWh). Lieferantenaufschlag ist eine Annahme (Excel, Blatt Tarif_Export). Bei negativem Börsenpreis liegt die Börsen-Schicht unter der Nulllinie; die Einzelwerte zeigt der Tooltip. Quellen: RheinNetz Preisblatt 2026, BDEW-Strompreisanalyse 2026 – siehe excel/Daten-Logbuch.xlsx.</small>
 """)}
 
+# Waschmaschine (Startvorwahl): Kosten jetzt vs. bester Start – src/dene/waschmaschine.py
+WM = "sensor.dene_waschmaschine"
+wm_text = {"type": "markdown", "grid_options": full, "title": "Waschmaschine – wann starten?", "content": L(f"""
+    {{% set m = is_state('{M3}', 'on') %}}
+    {{% set e = state_attr('{WM}', 'modul3' if m else 'standard') %}}
+    {{% if e is mapping and e.jetzt_kosten_ct is not none %}}
+    | | Start | Kosten | Ø Preis |
+    |:--|:--|--:|--:|
+    | **Jetzt starten** | sofort | {{{{ '%.1f' | format(e.jetzt_kosten_ct) {F} }}}} ct | {{{{ '%.1f' | format(e.jetzt_preis_ct_kwh) {F} }}}} ct/kWh |
+    | **Bester Start** | {{{{ e.beste_start }}}}–{{{{ e.beste_ende }}}} Uhr | {{{{ '%.1f' | format(e.beste_kosten_ct) {F} }}}} ct | {{{{ '%.1f' | format(e.beste_preis_ct_kwh) {F} }}}} ct/kWh |
+
+    {{% if e.ersparnis_ct > 0 %}}
+    ## Startvorwahl **{{{{ e.beste_startvorwahl_text }}}}** einstellen → **{{{{ '%.1f' | format(e.ersparnis_ct) {F} }}}} ct** gespart ({{{{ '%.0f' | format(e.ersparnis_prozent) }}}} %)
+    {{% else %}}
+    ## Jetzt starten – später wird es nicht günstiger
+    {{% endif %}}
+    <small>QuickPowerWash, {{{{ e.dauer_min | int }}}} min, {{{{ e.energie_kwh | string {F} }}}} kWh je Wäsche (**Annahme, noch messen**) · Endkundenpreis {{{{ 'mit § 14a Modul 3' if m else 'mit Standard-Netzentgelt' }}}} · Preise bekannt bis {{{{ e.preise_bekannt_bis }}}} Uhr · Startvorwahl der Maschine: bis 3 h in 30-min-, danach in 1-h-Schritten. Echte Ersparnis nur mit dynamischem Stromtarif.</small>
+    {{% else %}}Daten werden geladen …{{% endif %}}
+""")}
+
+def wm_gen(attr):
+    return L(f"""
+        const o = entity.attributes.{attr};
+        if (!o) return [];
+        return o.map(x => [x.start * 1000, x.kosten_ct]);
+    """)
+
+def wm_chart(attr, titel):
+    return {"type": "custom:apexcharts-card", "grid_options": full,
+            "header": {"show": True, "title": titel, "show_states": False},
+            "graph_span": "2d", "span": {"start": "day"}, "now": {"show": True, "label": "jetzt"},
+            "update_interval": "5min", "yaxis": [{"decimals": 0}],
+            "apex_config": {"chart": {"height": 220, "animations": {"enabled": False}}, "legend": {"show": False},
+                            "plotOptions": {"bar": {"columnWidth": "70%"}}},
+            "all_series_config": {"extend_to": False, "float_precision": 1},
+            "series": [{"entity": WM, "name": "Kosten einer Wäsche", "type": "column", "color": "#2E7D9A",
+                        "unit": "ct", "data_generator": wm_gen(attr)}]}
+
 dash["views"].append({
     "title": "Strompreis", "path": "strompreis", "icon": "mdi:cash-clock",
     "type": "sections", "max_columns": 2,
@@ -435,6 +473,10 @@ dash["views"].append({
             _cond("off", ek_chart("standard", "Endkundenpreis heute + morgen – Standard-Netzentgelt (ct/kWh brutto)")),
             _cond("on", ek_chart("modul3", "Endkundenpreis heute + morgen – § 14a Modul 3 (ct/kWh brutto)")),
             ek_legende]},
+        {"type": "grid", "column_span": 2, "cards": [
+            wm_text,
+            _cond("off", wm_chart("optionen_standard", "Kosten einer Wäsche je möglicher Startzeit (ct) – Standard")),
+            _cond("on", wm_chart("optionen_modul3", "Kosten einer Wäsche je möglicher Startzeit (ct) – § 14a Modul 3"))]},
         {"type": "grid", "column_span": 2, "cards": [ek_vergleich]},
     ]})
 
@@ -563,7 +605,8 @@ HEAD = """# Dashboard "Strommix" (YAML-Modus) – Umsetzung des Mockups vom 01.1
 #
 # Reiter "Strompreis" (zweite Ansicht):
 #   Schalter input_boolean.dene_modul3 (Standard-Netzentgelt / § 14a Modul 3), KPI-Kacheln, gestapelter
-#   Endkundenpreis je Viertelstunde (heute + morgen) aus sensor.dene_endkundenpreis, Vergleichstabelle
+#   Endkundenpreis je Viertelstunde (heute + morgen) aus sensor.dene_endkundenpreis, Waschmaschinen-Empfehlung
+#   (sensor.dene_waschmaschine: Kosten jetzt vs. beste Startvorwahl), Vergleichstabelle
 #
 # Reiter "PV-Wetter" (dritte Ansicht):
 #   KPI-Kacheln, Einstrahlung (GTI, direkt, diffus) je Viertelstunde und Bewölkung/Temperatur je Stunde,

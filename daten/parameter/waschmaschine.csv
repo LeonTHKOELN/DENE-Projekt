@@ -1,0 +1,6 @@
+schluessel;wert;quelle
+energie_kwh;0,9;ANNAHME – noch messen: Zählerstand vor und nach einer Wäsche ablesen (Miele nennt für QuickPowerWash keinen Verbrauch)
+dauer_min;57;Angabe Nutzer: QuickPowerWash, gemessene Laufzeit
+startvorwahl_max_h;24;Miele: Startvorwahl bis 24 h (Produktdatenblatt W1)
+startvorwahl_schritt_bis_3h_min;30;Miele-Gebrauchsanweisung (W1-Modelle mit 7-Segment-Anzeige): unter 3 h in 30-min-Schritten – am eigenen Gerät prüfen
+startvorwahl_schritt_ab_3h_min;60;Miele-Gebrauchsanweisung (W1-Modelle mit 7-Segment-Anzeige): über 3 h in 1-h-Schritten – am eigenen Gerät prüfen

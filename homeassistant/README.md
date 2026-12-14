@@ -4,7 +4,7 @@ Alles, was Home Assistant einliest. **Hier wird nichts berechnet** – die Senso
 
 | Datei | Aufgabe |
 |:--|:--|
-| `packages/dene.yaml` | sechs Sensoren, die `python3 -m dene.homeassistant …` aufrufen (Strommix, Erzeugung, Preis, Prognose, Endkundenpreis, Wetter PV), und der Schalter `input_boolean.dene_modul3` |
+| `packages/dene.yaml` | sieben Sensoren, die `python3 -m dene.homeassistant …` aufrufen (Strommix, Erzeugung, Preis, Prognose, Endkundenpreis, Waschmaschine, Wetter PV), und der Schalter `input_boolean.dene_modul3` |
 | `packages/strommix_kennzahlen.yaml` | einzelne Zahlen (LCOE-Mix, Börsenpreis, Differenz, EE-Anteil) aus `sensor.dene_strommix` weitergereicht |
 | `dashboards.yaml` | Liste aller Dashboards (eingebunden in `configuration.yaml`) |
 | `dashboards/strommix.yaml` | Dashboard mit den Reitern „Strommix“, „Strompreis“ und „PV-Wetter“ – **erzeugt** von `tools/dashboard_strommix.py`, nicht von Hand ändern |

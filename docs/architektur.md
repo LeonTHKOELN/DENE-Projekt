@@ -55,6 +55,7 @@ flowchart TB
 | `lcoe.py` | LCOE-Parameter aus der CSV lesen, LCOE eines Mixes | `parameter_lesen()`, `lcoe_mix()` |
 | `strommix.py` | Kennzahlen am letzten **vollständigen** Zeitpunkt, LCOE- und Preiszeitreihe | `kennzahlen()`, `lcoe_zeitreihe()`, `letzter_vollstaendiger_index()` |
 | `endkundenpreis.py` | Haushaltspreis je Viertelstunde aus Day-Ahead + Lieferant + Netzentgelt (Standard oder § 14a Modul 3) + Umlagen + Steuern/Abgaben + MwSt; Tarifwerte aus `daten/parameter/tarif.csv` | `tarif_lesen()`, `tarifstufe()`, `zeitreihe()`, `kennzahlen()` |
+| `waschmaschine.py` | beste Startvorwahl der Waschmaschine: Kosten je möglicher Startzeit aus dem Endkundenpreis (anteilig je Viertelstunde), Ersparnis gegenüber sofortigem Start | `geraet_lesen()`, `startvorwahlen_min()`, `kosten_ct()`, `empfehlung()` |
 | `wetter.py` | PV-Wetter von Open-Meteo (DWD ICON): Abruf mit eigenem Zwischenspeicher (≤ 1 Abruf / 15 min), Kennzahlen (Einstrahlung jetzt, Tagessummen kWh/m²) | `standort_lesen()`, `aktualisieren()`, `aufbereiten()`, `kennzahlen()` |
 | `homeassistant.py` | Kommandozeile für Home Assistant | `ausgabe("strommix" \| "erzeugung" \| "preis" \| "prognose" \| "endkundenpreis" \| "wetter")` |
 
@@ -81,6 +82,7 @@ Je Aufruf höchstens eine Anfrage, frühestens 30 s nach der letzten; nach HTTP 
 | `sensor.dene_preis` | `packages/dene.yaml` | `preis` (ct/kWh), `lcoe` (Ansatz/Min/Max je Viertelstunde, ct/kWh) |
 | `sensor.dene_prognose` | `packages/dene.yaml` | `last` – Lastprognose Day-Ahead (MW) |
 | `sensor.dene_endkundenpreis` | `packages/dene.yaml` | `standard`, `modul3` (Bestandteile je Viertelstunde, heute + morgen, ct/kWh), `kennzahlen` (Preis jetzt, Ø heute, Min/Max kommend, Tarif) |
+| `sensor.dene_waschmaschine` | `packages/dene.yaml` | `standard`, `modul3` (Kosten jetzt, bester Start, Startvorwahl, Ersparnis), `optionen_standard`, `optionen_modul3` (Kosten je möglicher Startzeit) |
 | `sensor.dene_wetter_pv` | `packages/dene.yaml` | `viertelstunden` (GHI, direkt, diffus, GTI, Sonnenschein), `stunden` (Temperatur, Bewölkung), `kennzahlen` – gestern bis morgen |
 | `input_boolean.dene_modul3` | `packages/dene.yaml` | Schalter im Reiter „Strompreis“: aus = Standard-Netzentgelt, an = § 14a Modul 3 |
 | `sensor.lcoe_mix_aktuell`, `…boersenpreis_aktuell`, `…boersenpreis_minus_lcoe_mix`, `…ee_anteil_aktuell` | `packages/strommix_kennzahlen.yaml` | einzelne Zahlen aus `details` – nur weitergereicht |

@@ -79,6 +79,12 @@ Warum etwas so gelöst ist. Jede Entscheidung: Kontext → Entscheidung → Begr
 - **Entscheidung:** Kennzahlen, LCOE-Zeitreihe und Erzeugungsdiagramm enden an der letzten Viertelstunde, in der alle Erzeugungsarten gemeldet sind (`strommix.letzter_vollstaendiger_index`). Arten ohne einen einzigen Wert im Zeitraum werden dabei ignoriert.
 - **Folgen:** Der „Stand“ liegt ggf. etwas weiter zurück, die Werte sind aber konsistent. Abgleich mit dem Prüfwert im Dashboard.
 
+### E-19 Waschmaschine: beste Startvorwahl nach Endkundenpreis (14.12.2026)
+- **Kontext:** Erstes reales Flexibilitätsbeispiel (AP5): Miele W1 mit Startvorwahl bis 24 h, Programm QuickPowerWash, 57 min.
+- **Entscheidung:** Für jede einstellbare Startvorwahl (bis 3 h in 30-min-, danach in 1-h-Schritten) werden die Kosten einer Wäsche aus dem Endkundenpreis je Viertelstunde berechnet, anteilig nach Überlappung; empfohlen wird die günstigste (bei Gleichstand die früheste). Nur Startzeiten, deren ganze Wäsche in bekannte Day-Ahead-Preise fällt.
+- **Annahmen:** Leistung gleichmäßig über die Laufzeit (real: Heizphase am Anfang); Energie je Wäsche 0,9 kWh als Platzhalter bis zur Messung; Raster der Startvorwahl aus einer Miele-Gebrauchsanweisung eines W1-Modells mit 7-Segment-Anzeige, am eigenen Gerät zu prüfen. Alle Werte in `daten/parameter/waschmaschine.csv`.
+- **Folgen:** Ersparnis ist nur mit dynamischem Tarif real. Gleiches Schema (Energie, Dauer, erlaubte Startzeiten) ist die Grundform für Spülmaschine/EV in AP5/AP7; ein gemessenes Lastprofil kann die Gleichverteilung später ersetzen.
+
 ### E-18 PV-Wetter aus Open-Meteo (DWD ICON), nur Photovoltaik (10.12.2026)
 - **Kontext:** Für AP4 (PV-Ertrag) und die Einordnung der Erzeugung werden Einstrahlungsdaten gebraucht. Wind wurde bewusst weggelassen (Kohorte 1 = Haushalte, PV ist die relevante Erzeugung).
 - **Entscheidung:** Open-Meteo-Endpunkt `dwd-icon` (Modelle des DWD, ICON-D2 mit 15-min-Werten), weil er ohne Schlüssel Viertelstundenwerte und die Einstrahlung auf die geneigte Modulebene (GTI) liefert. Standort Köln, 30° Süd als Annahme (`daten/parameter/pv_standort.csv`).

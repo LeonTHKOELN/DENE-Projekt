@@ -7,6 +7,7 @@ Aufruf (aus homeassistant/packages/dene.yaml, im Repo-Ordner):
     PYTHONPATH=src python3 -m dene.homeassistant preis        # Börsenpreis + LCOE-Zeitreihe
     PYTHONPATH=src python3 -m dene.homeassistant endkundenpreis  # Haushaltspreis je Viertelstunde, Standard vs. § 14a Modul 3
     PYTHONPATH=src python3 -m dene.homeassistant prognose     # Lastprognose (Day-Ahead)
+    PYTHONPATH=src python3 -m dene.homeassistant waschmaschine  # beste Startvorwahl der Waschmaschine
     PYTHONPATH=src python3 -m dene.homeassistant wetter       # PV-Wetter (Open-Meteo/DWD ICON), eigener Zwischenspeicher
 
 Jeder Aufruf aktualisiert zuerst höchstens eine veraltete API-Abfrage (siehe energy_charts.py)
@@ -24,6 +25,7 @@ from datetime import timedelta
 
 from . import energy_charts as ec
 from . import endkundenpreis as ekp
+from . import waschmaschine as wm
 from . import wetter
 from .lcoe import parameter_lesen
 from .strommix import ab_zeitpunkt, bis_vollstaendig, kennzahlen, lcoe_zeitreihe, preisreihe
@@ -49,6 +51,16 @@ def _abrufe(sp: ec.Zwischenspeicher, abfragen: list[ec.Abfrage], jetzt: float) -
                     "aktuell": not sp.veraltet(a, jetzt),
                     "fehler": fehler.get(a.name, {}).get("grund")})
     return out
+
+
+def _endkundenreihen(sp: ec.Zwischenspeicher, jetzt: float, tarif) -> tuple[dict, dict]:
+    """Endkundenpreis je Viertelstunde (Standard, Modul 3) von heute 0:00 bis Ende der bekannten Day-Ahead-Preise."""
+    p = sp.daten("preis") or {}
+    start = ec.tagesbeginn_unix(ec.heute_lokal(jetzt))
+    paare = [(t, v / 10) for t, v in zip(p.get("unix_seconds", []), p.get("price", []))
+             if t >= start and v is not None]
+    ts, ct = [t for t, _ in paare], [v for _, v in paare]
+    return ekp.zeitreihe(ts, ct, tarif, False), ekp.zeitreihe(ts, ct, tarif, True)
 
 
 def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | None = None,
@@ -77,14 +89,17 @@ def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | N
         out = {"stand": "ok"}
         out["last"] = ec.prognosen_zusammenfuehren(None, sp.daten("prognose_last"))
         return out
-    if befehl == "endkundenpreis":
+    if befehl in ("endkundenpreis", "waschmaschine"):
         tarif = ekp.tarif_lesen()
-        p = sp.daten("preis") or {}
-        start = ec.tagesbeginn_unix(ec.heute_lokal(jetzt))          # heute 0:00 bis Ende morgen
-        paare = [(t, v / 10) for t, v in zip(p.get("unix_seconds", []), p.get("price", []))
-                 if t >= start and v is not None]
-        ts, ct = [t for t, _ in paare], [v for _, v in paare]
-        standard, modul3 = ekp.zeitreihe(ts, ct, tarif, False), ekp.zeitreihe(ts, ct, tarif, True)
+        standard, modul3 = _endkundenreihen(sp, jetzt, tarif)
+    if befehl == "waschmaschine":
+        g = wm.geraet_lesen()
+        e_std, e_m3 = wm.empfehlung(standard, g, jetzt), wm.empfehlung(modul3, g, jetzt)
+        return {"stand": e_std.get("beste_start") or "keine Daten",
+                "standard": {k: v for k, v in e_std.items() if k != "optionen"},
+                "modul3": {k: v for k, v in e_m3.items() if k != "optionen"},
+                "optionen_standard": e_std["optionen"], "optionen_modul3": e_m3["optionen"]}
+    if befehl == "endkundenpreis":
         k_std, k_m3 = ekp.kennzahlen(standard, jetzt), ekp.kennzahlen(modul3, jetzt)
         ersparnis = (round(k_std["jetzt"] - k_m3["jetzt"], 2)
                      if k_std.get("jetzt") is not None and k_m3.get("jetzt") is not None else None)
@@ -98,7 +113,7 @@ def ausgabe(befehl: str, sp: ec.Zwischenspeicher | None = None, jetzt: float | N
                                          "steuern_abgaben": round(tarif.steuern_abgaben, 3),
                                          "lieferant_aufschlag": tarif.lieferant_aufschlag, "mwst": tarif.mwst}},
                 "standard": standard, "modul3": modul3}
-    raise ValueError(f"unbekannter Befehl: {befehl} (strommix, erzeugung, preis, prognose, endkundenpreis, wetter)")
+    raise ValueError(f"unbekannter Befehl: {befehl} (strommix, erzeugung, preis, prognose, endkundenpreis, waschmaschine, wetter)")
 
 
 def main(argv: list[str]) -> int:

@@ -46,7 +46,7 @@ def test_alle_diagrammreihen_liefern_werte(tmp_path):
     jetzt = ec.tagesbeginn_unix(ec.heute_lokal()) + 13 * 3600.0
     sp = ec.Zwischenspeicher(tmp_path)
     _speicher_fuellen(sp, ec.heute_lokal(jetzt), jetzt)
-    out = {k: ausgabe(k, sp, jetzt) for k in ("strommix", "erzeugung", "preis", "prognose", "endkundenpreis")}
+    out = {k: ausgabe(k, sp, jetzt) for k in ("strommix", "erzeugung", "preis", "prognose", "endkundenpreis", "waschmaschine")}
     states = {f"sensor.dene_{k}": {"attributes": v} for k, v in out.items()}
     states["sensor.lcoe_mix_aktuell"] = {"attributes": {"details": out["strommix"]["details"]}}
     states["input_boolean.dene_modul3"] = {"state": "on", "attributes": {}}
@@ -80,6 +80,7 @@ def test_alle_diagrammreihen_liefern_werte(tmp_path):
     namen = [name for name, _ in json.loads(r.stdout)]
     assert namen.count("Endkundenpreis brutto") == 2   # Standard und Modul 3 (umschaltbar)
     assert {"Modulebene (GTI)", "Bewölkung", "Temperatur 2 m"} <= set(namen)
+    assert namen.count("Kosten einer Wäsche") == 2
 
 
 def test_strompreis_reiter_hat_umschalter():
